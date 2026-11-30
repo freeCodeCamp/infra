@@ -14,7 +14,7 @@ The Oncall stack provides automated maintenance and monitoring services includin
 | **svc-update**                | Gantry service updater (auto-updates tagged services)            |
 | **svc-cleanup**               | Docker system cleanup (prunes old images/containers weekly)      |
 | **svc-webhook**               | Webhook receiver (triggers instant Gantry updates via HTTP)      |
-| **svc-chat-relay**            | Posts Gantry notices to Google Chat as one standard line         |
+| **svc-chat-relay**            | Posts Gantry notices to Google Chat as one standard card         |
 | **svc-dispatch-news-eng**     | Starts the news `deploy-eng.yml` workflow every 3 hours          |
 | **svc-dispatch-housekeeping** | Starts the infra `ansible--housekeeping.yml` workflow Wed/Sat    |
 | **svc-dispatch-docr-gc**      | Starts the infra `docr--garbage-collection.yml` workflow Wed/Sat |
@@ -86,7 +86,7 @@ A Docker secret cannot change. To change a value, see [Rotate a Chat Webhook](#r
 
 ### Swarm Config Names
 
-Swarm configs are immutable. When you change `run_gantry.sh`, `hooks-relay.json` or a file in `scripts/`, increase the version suffix of its `name:` in `stack-oncall.yml` (for example `oncall_scripts_lib_v1` → `oncall_scripts_lib_v2`). If you do not, `docker stack deploy` fails. `hooks_json` has no versioned `name:`, so before you change `hooks.json`, add one to `hooks_json` in `stack-oncall.yml`.
+Swarm configs are immutable. When you change `run_gantry.sh`, `hooks-relay.json`, a file in `scripts/` or `.github/actions/notify-chat/chat.sh` (the config `scripts_chat`), increase the version suffix of its `name:` in `stack-oncall.yml` (for example `oncall_scripts_lib_v1` → `oncall_scripts_lib_v2`). If you do not, `docker stack deploy` fails. `hooks_json` has no versioned `name:`, so before you change `hooks.json`, add one to `hooks_json` in `stack-oncall.yml`.
 
 ### Dispatchers
 
@@ -137,22 +137,29 @@ The workflow does not wait for `exam-platform` releases. That repo is private, a
 
 ### Google Chat Notifications
 
-Every message from this stack and from the GitHub workflow notifiers is one line:
+Every message from this stack and from the GitHub workflow notifiers is one card (`cardsV2`):
 
 ```text
-<icon> *<source>* · <subject> · <summary> · <link|label>
+<icon> <source>                 ← header title
+<subject>                       ← header subtitle
+**<summary>**                   ← section text, in bold
+<detail lines>                  ← warn and fail only
+[ <label> ]                     ← one button to the link
 ```
 
 - Icon: ✅ ok, ⚠️ warn, 🔴 fail.
-- The link is optional. The GitHub workflows always link the run.
-- A warn or fail message from a GitHub workflow can add detail lines below the line.
-- `scripts/lib.sh` (`chat_notify`) and `.github/actions/notify-chat` make the line. Do not post to Google Chat in a different format.
+- The link is optional. With no link, the card has no button. The GitHub workflows always link the run.
+- Only a GitHub workflow sends detail lines.
+- `fallbackText` is `<icon> <source> · <subject> · <summary>`. The phone notification shows it.
+- The header is plain text. The section text escapes `&`, `<` and `>`, each detail line starts on a new line, and two spaces in a row stay two spaces.
+- If Google Chat rejects the card, the sender posts the same message once more as text: `<icon> *<source>* · <subject> · <summary> · <link|label>`, then the detail lines of a GitHub workflow. The log shows `chat: Google Chat rejected the card (<reason>), sending text`. If Chat also rejects the text, the log shows `chat: Google Chat rejected the message (<reason>)`, and the script continues. The reason is `HTTP <code>` from `curl`, or `wget exit <n>` from `svc-watchdog-swarm` and `svc-chat-relay`.
+- `.github/actions/notify-chat/chat.sh` makes the card. `scripts/chat.sh` is a link to it, and the stack mounts it as the config `scripts_chat`. `scripts/lib.sh` (`chat_notify`) and `.github/actions/notify-chat` use it. Do not post to Google Chat in a different format.
 
-Gantry sends its notifications to `svc-chat-relay` (`http://svc-chat-relay:9000/hooks/gantry`). The relay makes the standard line and posts it to the webhook in the secret `chat_webhook`. The subject is `hourly` for the cron run and `webhook` for a run from `/hooks/run-gantry`. Gantry posts only when it updates a service or when an update fails (`GANTRY_NOTIFICATION_CONDITION=on-change`).
+Gantry sends its notifications to `svc-chat-relay` (`http://svc-chat-relay:9000/hooks/gantry`). The relay makes the standard card and posts it to the webhook in the secret `chat_webhook`. The subject is `hourly` for the cron run and `webhook` for a run from `/hooks/run-gantry`. Gantry posts only when it updates a service or when an update fails (`GANTRY_NOTIFICATION_CONDITION=on-change`). The `fallbackText` of two relay cards:
 
 ```text
-✅ *gantry* · webhook · 1 service(s) updated: prd-news_svc-eng
-🔴 *gantry* · hourly · 1 service(s) update failed: prd-news_svc-eng; 1 service(s) rollback failed: prd-news_svc-eng
+✅ gantry · webhook · 1 service(s) updated: prd-news_svc-eng
+🔴 gantry · hourly · 1 service(s) update failed: prd-news_svc-eng; 1 service(s) rollback failed: prd-news_svc-eng
 ```
 
 `svc-chat-relay` publishes no port. Only services on the `oncall_default` network can reach it.
