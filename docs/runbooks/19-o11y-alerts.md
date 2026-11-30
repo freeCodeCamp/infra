@@ -4,7 +4,7 @@
 
 Each alert has one section here. The section name is the alert name. The alert links to its section in the `runbook_url` annotation.
 
-calert sends one Chat card for each Alertmanager group (one alert name and job), with up to 10 alerts in it. Later changes to the group go to the same Chat thread. Google Chat takes 1 message per second for each space, so one card for each group keeps a burst of alerts from being dropped. calert uses its built-in group template. calert reads its config only when it starts. After a change to `calert-config` alone, wait until Argo CD shows `calert-config` synced, then restart calert:
+calert sends one Chat card for each Alertmanager group (one alert name and job), with up to 10 alerts in it. Later changes to the group go to the same Chat thread. Google Chat takes 1 message per second for each space, so one card for each group keeps a burst of alerts from being dropped. calert uses the template `message-group.tmpl` in `calert-config`. The card title is the severity icon and the alert name (🔴 critical, 🟣 critical-daytime, 🟡 warning, 🔵 other), and 🟢 when the whole group is resolved. The subtitle gives the firing and resolved counts. The card has one line for each alert, `<instance> · <summary>`, with ✅ before an alert that is resolved while the group still fires, and one `Runbook` button when the alert has a `runbook_url`. The phone notification shows one text line, `<icon> <alert name> · <n> firing`. calert reads its config only when it starts. After a change to `calert-config` alone, wait until Argo CD shows `calert-config` synced, then restart calert:
 
 ```sh
 kubectl --kubeconfig k3s/ops-o11y-vultr/.kubeconfig.yaml -n o11y rollout restart deploy/calert
@@ -115,7 +115,7 @@ A new rule starts with the label `drill: "true"` (a string, in quotes), so its a
    k3s/ops-o11y-vultr/tools/alert-drill.sh --send
    ```
 
-1. In the drill space, make sure that one message with `DRILL-` in its title comes for each alert in the list, in about 1 minute. About 16 minutes after you send, each alert gets a message or a thread reply with a title that ends in `Resolved`. Do not send again during this time: Alertmanager merges the alerts and posts no new messages.
+1. In the drill space, make sure that one message with `DRILL-` in its title comes for each alert in the list, in about 1 minute. About 16 minutes after you send, each alert gets a message or a thread reply with a title that starts with 🟢. Do not send again during this time: Alertmanager merges the alerts and posts no new messages.
 1. Test the Watchdog. Add a silence with the matcher `alertname="Watchdog"` and an end time of 1 hour. The CronJob stops its check-ins, and Sentry reports a missed check-in. While the silence is on, each run of the CronJob fails with `Watchdog is not active; no check-in`, and the last 3 failed Jobs stay in the `o11y` namespace. This is correct.
 1. When Sentry reports it, expire the silence. Make sure that the Sentry monitor becomes OK at the next check-in.
 

@@ -12,6 +12,7 @@ data:
 
     [providers.google_chat]
     type = "google_chat"
+    template = "/app/templates/message-group.tmpl"
     max_idle_conns = 50
     timeout = "30s"
     thread_ttl = "12h"
@@ -23,6 +24,7 @@ data:
 
     [providers.google_chat_drill]
     type = "google_chat"
+    template = "/app/templates/message-group.tmpl"
     max_idle_conns = 10
     timeout = "30s"
     thread_ttl = "12h"
@@ -31,6 +33,43 @@ data:
     retry_max = 3
     retry_wait_min = "1s"
     retry_wait_max = "5s"
+  message-group.tmpl: |
+    {{- define "icon" -}}
+    {{- if eq .Status "resolved" }}🟢{{ else if eq .Labels.severity "critical" }}🔴{{ else if eq .Labels.severity "critical-daytime" }}🟣{{ else if eq .Labels.severity "warning" }}🟡{{ else }}🔵{{ end -}}
+    {{- end -}}
+    {{ template "icon" . }} {{ .AlertName }} · {{ .FiringCount }} firing
+    {{- define "cardsV2" -}}
+    {{- $lines := "" -}}
+    {{- range .Alerts -}}
+    {{- $line := .Fingerprint -}}
+    {{- if and .Labels.instance .Annotations.summary }}{{ $line = printf "%s · %s" .Labels.instance .Annotations.summary }}{{ else if .Labels.instance }}{{ $line = .Labels.instance }}{{ else if .Annotations.summary }}{{ $line = .Annotations.summary }}{{ end -}}
+    {{- $line = Replace (Replace (Replace $line "&" "&amp;") "<" "&lt;") ">" "&gt;" -}}
+    {{- if and (eq $.Status "firing") (eq .Status "resolved") }}{{ $line = printf "✅ %s" $line }}{{ end -}}
+    {{- if $lines }}{{ $lines = printf "%s<br>%s" $lines $line }}{{ else }}{{ $lines = $line }}{{ end -}}
+    {{- end -}}
+    {{- if gt .Overflow.Count 0 }}{{ $lines = printf "%s<br>… and %d more instances (%d firing / %d resolved)" $lines .Overflow.Count .Overflow.Firing .Overflow.Resolved }}{{ end -}}
+    {{- if gt .TruncatedAlerts 0 }}{{ $lines = printf "%s<br>%d additional alerts were truncated by Alertmanager" $lines .TruncatedAlerts }}{{ end -}}
+    {{- $lines = reReplaceAll `^<br>` "" $lines -}}
+    {
+      "cardId": {{ json .TrackingKey }},
+      "card": {
+        "header": {
+          "title": "{{ template "icon" . }} {{ reReplaceAll `^"|"$` "" (json .AlertName) }}",
+          "subtitle": {{ json (printf "%d firing · %d resolved" .FiringCount .ResolvedCount) }}
+        },
+        "sections": [
+          {
+            "widgets": [
+              { "textParagraph": { "text": {{ json $lines }} } }
+              {{- if .Annotations.runbook_url -}},
+              { "buttonList": { "buttons": [ { "text": "Runbook", "onClick": { "openLink": { "url": {{ json .Annotations.runbook_url }} } } } ] } }
+              {{- end }}
+            ]
+          }
+        ]
+      }
+    }
+    {{- end -}}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -106,6 +145,9 @@ spec:
             - name: config
               mountPath: /app/config.toml
               subPath: config.toml
+            - name: config
+              mountPath: /app/templates/message-group.tmpl
+              subPath: message-group.tmpl
       volumes:
         - name: config
           configMap:
