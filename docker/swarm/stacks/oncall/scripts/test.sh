@@ -26,7 +26,11 @@ while [ $# -gt 0 ]; do
 done
 if [ "$config" = - ]; then url=$(sed -n 's/^url = "\(.*\)"$/\1/p'); fi
 case "$url" in
-  "$FAKE_CHAT_URL") kind=CHAT; code=200 ;;
+  "$FAKE_CHAT_URL")
+    kind=CHAT
+    code=${FAKE_CHAT_CODE:-200}
+    case "$data" in *cardsV2*) code=${FAKE_CARD_CODE:-$code} ;; esac
+    ;;
   *) kind=API; code=${FAKE_CODE:-204} ;;
 esac
 printf '%s %s\n' "$kind" "$url" >> "$FAKE_LOG"
@@ -86,19 +90,37 @@ api_calls() { grep -c '^API ' "$log"; }
 dispatch_calls() { grep -c '^API .*/dispatches$' "$log"; }
 chat_calls() { grep -c '^CHAT ' "$log"; }
 
-json_probe='import json, sys
-text = json.load(sys.stdin)["text"]
-print(int(all(arg in text for arg in sys.argv[1:])))'
+card_probe='import json, sys
+mode, args = sys.argv[1], sys.argv[2:]
+m = json.loads(sys.stdin.readline())
+c = m["cardsV2"][0]["card"]
+widgets = c["sections"][0]["widgets"]
+body = [w["textParagraph"]["text"] for w in widgets if "textParagraph" in w]
+buttons = ["[%s](%s)" % (b["text"], b["onClick"]["openLink"]["url"])
+           for w in widgets if "buttonList" in w for b in w["buttonList"]["buttons"]]
+view = "\n".join([m["fallbackText"], c["header"]["title"], c["header"]["subtitle"]] + body + buttons)
+if mode == "has":
+    print(int(all(a in view for a in args)))
+elif mode == "is":
+    print(int(m["fallbackText"] == args[0]))
+elif mode == "lines":
+    print(len(body[0].split("<br>")) if "\n" not in m["fallbackText"] else -1)
+elif mode == "field":
+    print({"title": c["header"]["title"], "subtitle": c["header"]["subtitle"],
+           "body": body[0], "buttons": " ".join(buttons)}[args[0]])'
 
-chat_text_has() {
-  grep '^CHATDATA ' "$log" | sed 's/^CHATDATA //' | python3 -c "$json_probe" "$@" 2>&1
+chat_card() {
+  grep '^CHATDATA ' "$log" | sed 's/^CHATDATA //' | python3 -c "$card_probe" "$@" 2>&1
 }
 
-lines_probe='import json, sys
-print(len(json.load(sys.stdin)["text"].splitlines()))'
+chat_text_has() { chat_card has "$@"; }
+chat_lines() { chat_card lines; }
 
-chat_lines() {
-  grep '^CHATDATA ' "$log" | sed 's/^CHATDATA //' | python3 -c "$lines_probe" 2>&1
+second_post_probe='import json, sys
+print(json.loads(sys.stdin.read())["text"])'
+
+chat_second_text() {
+  grep '^CHATDATA ' "$log" | sed -n '2s/^CHATDATA //p' | python3 -c "$second_post_probe" 2>&1
 }
 
 LAST_OK='{"workflow_runs":[{"id":1,"status":"completed","conclusion":"success","html_url":"https://github.com/freeCodeCamp/news/actions/runs/1"}]}'
@@ -115,9 +137,9 @@ run_dispatch WINDOW_POLICY=avoid DISPATCH_NOW=$WED_0100 FAKE_CODE=200 FAKE_BODY=
 check "avoid skip after a failed run exits 0" "$status" 0
 check "avoid skip after a failed run starts nothing" "$(dispatch_calls)" 0
 check "avoid skip after a failed run is a standard warn line" \
-  "$(chat_text_has '⚠️ *dispatch* · freeCodeCamp/news deploy-eng.yml · skipped: inside the maintenance window, the last run is failure')" 1
+  "$(chat_text_has '⚠️ dispatch · freeCodeCamp/news deploy-eng.yml · skipped: inside the maintenance window, the last run is failure')" 1
 check "avoid skip after a failed run links that run" \
-  "$(chat_text_has '<https://github.com/freeCodeCamp/news/actions/runs/2|last run>')" 1
+  "$(chat_text_has '[last run](https://github.com/freeCodeCamp/news/actions/runs/2)')" 1
 check "avoid skip warn is one line" "$(chat_lines)" 1
 
 run_dispatch WINDOW_POLICY=avoid DISPATCH_NOW=$((WED_0100 + 2 * 3600 + 5 * 60)) FAKE_CODE=200 FAKE_BODY="$LAST_FAILED"
@@ -170,7 +192,7 @@ check "require outside window makes no API call" "$(api_calls)" 0
 check "require outside window posts chat" "$(chat_calls)" 1
 check "refusal names the target" "$(grep -c 'freeCodeCamp/news deploy-eng.yml' "$log")" 1
 check "refusal is a standard warn line" \
-  "$(chat_text_has '⚠️ *dispatch* · freeCodeCamp/news deploy-eng.yml · refused: outside')" 1
+  "$(chat_text_has '⚠️ dispatch · freeCodeCamp/news deploy-eng.yml · refused: outside')" 1
 check "refusal is one line" "$(chat_lines)" 1
 
 run_dispatch DISPATCH_NOW=$WED_0100
@@ -184,9 +206,9 @@ check "API 401 exits 1" "$status" 1
 check "API 401 posts chat" "$(chat_calls)" 1
 check "chat is JSON with status and API message" "$(chat_text_has 'HTTP 401' 'Bad credentials')" 1
 check "API failure is a standard fail line" \
-  "$(chat_text_has '🔴 *dispatch* · freeCodeCamp/news deploy-eng.yml · failed: HTTP 401')" 1
+  "$(chat_text_has '🔴 dispatch · freeCodeCamp/news deploy-eng.yml · failed: HTTP 401')" 1
 check "API failure links the workflow runs" \
-  "$(chat_text_has "<$RUNS_URL|runs>")" 1
+  "$(chat_text_has "[runs]($RUNS_URL)")" 1
 check "API failure is one line" "$(chat_lines)" 1
 
 run_dispatch DISPATCH_NOW=$THU_0605 FAKE_CODE=000
@@ -202,7 +224,7 @@ check "control characters still give valid JSON" "$(chat_text_has '"quoted"' 'ba
 
 run_dispatch DISPATCH_NOW=$THU_0605 FAKE_CODE=502 FAKE_BODY="$(printf 'bad\ngateway\n<html>')"
 check "multi-line API body still gives one line" "$(chat_lines)" 1
-check "angle brackets are dropped from the excerpt" "$(chat_text_has 'bad gateway html')" 1
+check "angle brackets are escaped in the card text" "$(chat_text_has 'bad gateway &lt;html&gt;')" 1
 
 run_dispatch DISPATCH_NOW=$THU_0605 FAKE_CODE=401 CHAT_SECRET_DIR="$work/nosecret"
 check "empty webhook still exits 1" "$status" 1
@@ -222,7 +244,7 @@ check "missing token makes no API call" "$(api_calls)" 0
 check "missing token posts chat" "$(chat_calls)" 1
 check "config chat names the variable" "$(chat_text_has GITHUB_DISPATCH_TOKEN)" 1
 check "config error is a standard fail line" \
-  "$(chat_text_has '🔴 *dispatch* · freeCodeCamp/news deploy-eng.yml · misconfigured: ')" 1
+  "$(chat_text_has '🔴 dispatch · freeCodeCamp/news deploy-eng.yml · misconfigured: ')" 1
 check "config error is one line" "$(chat_lines)" 1
 
 run_dispatch DISPATCH_NOW=$THU_0605 WINDOW_POLICY=sometimes
@@ -275,9 +297,9 @@ check "first stale tick posts chat" "$(chat_calls)" 1
 check "stale chat names build, age and limit" \
   "$(chat_text_has "$BUILT" '5h 30m' 'limit 5h')" 1
 check "stale chat links the deploy runs" \
-  "$(chat_text_has "<$RUNS_URL|runs>")" 1
+  "$(chat_text_has "[runs]($RUNS_URL)")" 1
 check "stale chat is a standard fail line" \
-  "$(chat_text_has '🔴 *watchdog* · news English · stale: last build ')" 1
+  "$(chat_text_has '🔴 watchdog · news English · stale: last build ')" 1
 check "stale chat is one line" "$(chat_lines)" 1
 
 run_watchdog WATCHDOG_NOW=$((BUILT_AT + 6 * HOUR + 2))
@@ -318,9 +340,9 @@ run_watchdog WATCHDOG_NOW=$((BUILT_AT + HOUR)) FAKE_CODE=503
 check "feed 503 exits 1" "$status" 1
 check "feed 503 posts chat" "$(chat_text_has 'feed unreadable' 'HTTP 503')" 1
 check "feed error is a standard fail line" \
-  "$(chat_text_has '🔴 *watchdog* · news English · feed unreadable: HTTP 503')" 1
+  "$(chat_text_has '🔴 watchdog · news English · feed unreadable: HTTP 503')" 1
 check "feed error links the feed" \
-  "$(chat_text_has '<https://www.freecodecamp.org/news/rss.xml|feed>')" 1
+  "$(chat_text_has '[feed](https://www.freecodecamp.org/news/rss.xml)')" 1
 check "feed error is one line" "$(chat_lines)" 1
 
 run_watchdog WATCHDOG_NOW=$((BUILT_AT + HOUR)) FAKE_CODE=000
@@ -360,19 +382,15 @@ while [ $# -gt 0 ]; do
 done
 printf 'CHAT %s\n' "$url" >> "$FAKE_LOG"
 printf 'CHATDATA %s\n' "$data" >> "$FAKE_LOG"
-if [ -n "${FAKE_WGET_FAIL:-}" ]; then
+case "$data" in *cardsV2*) fail=${FAKE_WGET_CARD_FAIL:-${FAKE_WGET_FAIL:-}} ;; *) fail=${FAKE_WGET_FAIL:-} ;; esac
+if [ -n "$fail" ]; then
   printf 'wget: %s: server returned error\n' "$url" >&2
   exit 1
 fi
 EOF
 chmod +x "$work/nocurl/wget"
 
-text_probe='import json, sys
-print(int(json.load(sys.stdin)["text"] == sys.argv[1]))'
-
-chat_text_is() {
-  grep '^CHATDATA ' "$log" | sed 's/^CHATDATA //' | python3 -c "$text_probe" "$1" 2>&1
-}
+chat_text_is() { chat_card is "$1"; }
 
 run_relay() {
   : >"$log"
@@ -392,20 +410,20 @@ run_relay RELAY_TYPE=success RELAY_TRIGGER=webhook RELAY_BODY="$UPDATED" \
 check "relay exits 0" "$status" 0
 check "relay posts one chat" "$(chat_calls)" 1
 check "relay update is a standard ok line" \
-  "$(chat_text_is '✅ *gantry* · webhook · 1 service(s) updated: prd-news_svc-eng')" 1
+  "$(chat_text_is '✅ gantry · webhook · 1 service(s) updated: prd-news_svc-eng')" 1
 
 run_relay RELAY_TYPE=failure RELAY_TRIGGER=hourly RELAY_BODY="$FAILED" \
   RELAY_TITLE='[gantry] 0 service(s) updated, 1 update failed'
-check "relay failure joins the report lines" "$(chat_text_is "🔴 *gantry* · hourly · \
+check "relay failure joins the report lines" "$(chat_text_is "🔴 gantry · hourly · \
 1 service(s) update failed: prd-news_svc-eng; 1 service(s) rollback failed: prd-news_svc-eng")" 1
 
 run_relay RELAY_TYPE=info RELAY_BODY= \
   RELAY_TITLE='[gantry] 0 service(s) updated, no failures or errors'
 check "relay falls back to the title" "$(chat_text_is \
-  '✅ *gantry* · update · 0 service(s) updated, no failures or errors')" 1
+  '✅ gantry · update · 0 service(s) updated, no failures or errors')" 1
 
 run_relay RELAY_TYPE=warning RELAY_TRIGGER=hourly RELAY_BODY="$UPDATED"
-check "relay warning is a warn line" "$(chat_text_has '⚠️ *gantry* · hourly · ')" 1
+check "relay warning is a warn line" "$(chat_text_has '⚠️ gantry · hourly · ')" 1
 
 run_relay RELAY_TYPE=success RELAY_BODY="$UPDATED" CHAT_SECRET_DIR="$work/nosecret"
 check "relay with empty webhook exits 0" "$status" 0
@@ -432,7 +450,7 @@ check "relay without curl posts with wget" "$(chat_calls)" 1
 check "wget post sends JSON" \
   "$(grep -c '^H Content-Type: application/json; charset=UTF-8$' "$log")" 1
 check "wget post is a standard ok line" \
-  "$(chat_text_is '✅ *gantry* · webhook · 1 service(s) updated: prd-news_svc-eng')" 1
+  "$(chat_text_is '✅ gantry · webhook · 1 service(s) updated: prd-news_svc-eng')" 1
 
 : >"$log"
 env -i PATH="$work/nocurl" FAKE_LOG="$log" FAKE_WGET_FAIL=1 \
@@ -442,12 +460,90 @@ check "relay with failed wget exits 0" "$?" 0
 check "failed wget is logged" \
   "$(grep -c '^chat: Google Chat rejected the message (wget exit 1)$' "$work/out")" 1
 check "failed wget keeps the webhook out of the output" "$(grep -c 'hook-secret' "$work/out")" 0
+check "failed wget tries the card, then the text" "$(chat_calls)" 2
 
 : >"$log"
-env -i PATH="$work/bin:/usr/bin:/bin" FAKE_LOG="$log" FAKE_CHAT_URL="http://chat.test/hook" \
+env -i PATH="$work/nocurl" FAKE_LOG="$log" FAKE_WGET_CARD_FAIL=1 CHAT_SECRET_DIR="$work/secrets" \
+  RELAY_TYPE=success RELAY_TRIGGER=webhook RELAY_BODY="$UPDATED" \
+  sh "$here/relay.sh" >"$work/out" 2>&1
+status=$?
+check "wget: a rejected card is sent again as text" "$status:$(chat_calls):$(chat_second_text)" \
+  "0:2:✅ *gantry* · webhook · 1 service(s) updated: prd-news_svc-eng"
+check "wget: the rejected card is logged" \
+  "$(grep -c '^chat: Google Chat rejected the card (wget exit 1), sending text$' "$work/out")" 1
+
+run_relay RELAY_TYPE=success RELAY_TRIGGER=webhook RELAY_BODY="$UPDATED" FAKE_CARD_CODE=400
+check "a rejected card is sent again as text" "$status:$(chat_calls):$(chat_second_text)" \
+  "0:2:✅ *gantry* · webhook · 1 service(s) updated: prd-news_svc-eng"
+check "the rejected card is logged" \
+  "$(grep -c '^chat: Google Chat rejected the card (HTTP 400), sending text$' "$work/out")" 1
+
+run_relay RELAY_TYPE=success RELAY_BODY="$UPDATED" FAKE_CHAT_CODE=400
+check "rejected card and text exit 0" "$status" 0
+check "rejected card and text are logged" \
+  "$(grep -c '^chat: Google Chat rejected the message (HTTP 400)$' "$work/out")" 1
+
+: >"$log"
+(cd "$here" && env -i PATH="$work/bin:/usr/bin:/bin" FAKE_LOG="$log" FAKE_CHAT_URL="http://chat.test/hook" \
   CHAT_SECRET_DIR="$work/secrets" \
-  sh -c ". '$here/lib.sh' && chat_notify ok '<b>src' subject summary" >"$work/out" 2>&1
-check "source loses its angle brackets" "$(chat_text_is '✅ *bsrc* · subject · summary')" 1
+  sh -c '. ./lib.sh && chat_notify ok "<b>src & co" subject "a<b & c"') >"$work/out" 2>&1
+check "header title stays plain text" "$(chat_card field title)" '✅ <b>src & co'
+check "section text is escaped" "$(chat_card field body)" '<b>a&lt;b &amp; c</b>'
+check "fallback text is plain" "$(chat_text_is '✅ <b>src & co · subject · a<b & c')" 1
+check "no link gives no button" "$(chat_card field buttons)" ""
+
+card_json() {
+  : >"$log"
+  (cd "$here" && env -i PATH="$work/bin:/usr/bin:/bin" sh -c '. ./chat.sh && chat_card_json "$@"' sh "$@") |
+    sed 's/^/CHATDATA /' >"$log"
+}
+
+card_json fail 'a&<b' subj sum https://x.test run "$(printf 'one & two\nthree <x>')"
+check "card title keeps &< as plain text" "$(chat_card field title)" '🔴 a&<b'
+check "card details are escaped and joined by <br>" "$(chat_card field body)" \
+  '<b>sum</b><br>one &amp; two<br>three &lt;x&gt;'
+check "card button" "$(chat_card field buttons)" '[run](https://x.test)'
+
+card_json fail src subj sum "" "" "$(printf 'stages\n  plays           success')"
+check "card details keep their indent and column gaps" "$(chat_card field body)" \
+  '<b>sum</b><br>stages<br>&nbsp; plays&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;  success'
+
+card_json ok src subj sum "" "" "hidden"
+check "ok card has no details" "$(chat_card field body)" '<b>sum</b>'
+
+card_json warn src subj "$(printf 'one\ntwo')" "" "" ""
+check "summary is one line" "$(chat_text_is '⚠️ src · subj · one two')" 1
+
+run_action() {
+  : >"$log"
+  (cd "$here" && env -i PATH="$work/bin:/usr/bin:/bin" FAKE_LOG="$log" FAKE_CHAT_URL="http://chat.test/hook" \
+    GITHUB_SERVER_URL=https://github.com GITHUB_REPOSITORY=o/r GITHUB_RUN_ID=9 \
+    WEBHOOK=http://chat.test/hook STATUS=fail SOURCE=src SUBJECT=subj SUMMARY=sum \
+    DETAILS="$(printf 'd1\nd2')" LINK= LINK_LABEL= "$@" \
+    bash -eo pipefail -c '. ./chat.sh && chat_action') >"$work/out" 2>&1
+  status=$?
+}
+
+run_action
+check "action posts one card" "$status:$(chat_calls)" "0:1"
+check "action links the run by default" "$(chat_card field buttons)" '[run](https://github.com/o/r/actions/runs/9)'
+
+run_action FAKE_CARD_CODE=400
+check "action text fallback keeps today's line" "$(chat_second_text)" \
+  "$(printf '🔴 *src* · subj · sum · <https://github.com/o/r/actions/runs/9|run>\nd1\nd2')"
+check "action warns about the rejected card" "$(grep -c '^::warning::Google Chat rejected the card' "$work/out")" 1
+
+run_action FAKE_CHAT_CODE=400
+check "the action exits 0 when Chat rejects both posts" "$status:$(chat_calls)" "0:2"
+check "action reports both rejections as an error" \
+  "$(grep -c '^::error::Google Chat rejected the message (HTTP 400)' "$work/out")" 1
+
+run_action WEBHOOK=
+check "action with no webhook exits 0 and posts nothing" "$status:$(chat_calls)" "0:0"
+
+run_action STATUS=maybe
+check "action with an unknown status warns and posts a fail card" \
+  "$status:$(grep -c '^::warning::notify-chat status must be ok, warn or fail' "$work/out"):$(chat_card field title)" "0:1:🔴 src"
 
 cat >"$work/bin/docker" <<'EOF'
 #!/bin/sh
@@ -618,7 +714,7 @@ b|global|2/3'
 check "broken swarm watchdog exits 1" "$status" 1
 check "broken swarm watchdog posts once" "$(chat_calls)" 1
 check "broken swarm watchdog is a standard fail line" \
-  "$(chat_text_has '🔴 *watchdog* · swarm · below target: a 1/3; below target: b 2/3')" 1
+  "$(chat_text_has '🔴 watchdog · swarm · below target: a 1/3; below target: b 2/3')" 1
 check "broken swarm watchdog post is one line" "$(chat_lines)" 1
 
 run_watchdog_swarm WATCHDOG_NOW=$THU_0605 FAKE_DOCKER_FAIL=1
@@ -639,7 +735,7 @@ run_watchdog_vxlan
 check "stray device exits 1" "$status" 1
 check "stray device waits before its second read" "$(grep -c '^SLEEP 5$' "$log")" 1
 check "stray device post names the node and device" \
-  "$(chat_text_has '🔴 *watchdog* · api-1.stg · stray overlay device vx-001008-lhno1')" 1
+  "$(chat_text_has '🔴 watchdog · api-1.stg · stray overlay device vx-001008-lhno1')" 1
 
 run_watchdog_vxlan FAKE_SLEEP_RM="$work/net/vx-001008-lhno1"
 check "device in transit exits 0" "$status" 0

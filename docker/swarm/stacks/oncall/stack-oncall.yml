@@ -19,6 +19,9 @@ x-dispatch: &dispatch
     - source: scripts_lib
       target: /scripts/lib.sh
       mode: 0444
+    - source: scripts_chat
+      target: /scripts/chat.sh
+      mode: 0444
     - source: scripts_dispatch
       target: /scripts/dispatch.sh
       mode: 0555
@@ -88,6 +91,9 @@ services:
       - source: scripts_lib
         target: /scripts/lib.sh
         mode: 0444
+      - source: scripts_chat
+        target: /scripts/chat.sh
+        mode: 0444
       - source: scripts_watchdog
         target: /scripts/watchdog.sh
         mode: 0555
@@ -110,6 +116,9 @@ services:
     configs:
       - source: scripts_lib
         target: /scripts/lib.sh
+        mode: 0444
+      - source: scripts_chat
+        target: /scripts/chat.sh
         mode: 0444
       - source: scripts_swarm_check_next
         target: /scripts/swarm-check.sh
@@ -138,6 +147,9 @@ services:
     configs:
       - source: scripts_lib
         target: /scripts/lib.sh
+        mode: 0444
+      - source: scripts_chat
+        target: /scripts/chat.sh
         mode: 0444
       - source: scripts_watchdog_vxlan
         target: /scripts/watchdog-vxlan.sh
@@ -243,6 +255,9 @@ services:
       - source: scripts_lib
         target: /scripts/lib.sh
         mode: 0444
+      - source: scripts_chat
+        target: /scripts/chat.sh
+        mode: 0444
       - source: scripts_relay
         target: /scripts/relay.sh
         mode: 0555
@@ -312,8 +327,11 @@ configs:
     name: oncall_run_gantry_v3
     file: ./run_gantry.sh
   scripts_lib:
-    name: oncall_scripts_lib_v2
+    name: oncall_scripts_lib_v3
     file: ./scripts/lib.sh
+  scripts_chat:
+    name: oncall_scripts_chat_v1
+    file: ../../../../.github/actions/notify-chat/chat.sh
   scripts_dispatch:
     name: oncall_scripts_dispatch_v2
     file: ./scripts/dispatch.sh
