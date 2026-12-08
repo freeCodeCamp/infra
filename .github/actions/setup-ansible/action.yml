@@ -1,5 +1,5 @@
 name: Setup Ansible
-description: Install uv, the locked Ansible environment in ansible/.venv and the Galaxy requirements. Let a host pattern that matches no hosts warn, not fail, because a staging tier can be empty. Write ~/.ssh/id_for_ansible.pem when a key is given.
+description: Install uv, the locked Ansible environment in ansible/.venv and the Galaxy requirements (3 tries). Let a host pattern that matches no hosts warn, not fail, because a staging tier can be empty. Write ~/.ssh/id_for_ansible.pem when a key is given.
 
 inputs:
   ssh-private-key:
@@ -21,7 +21,15 @@ runs:
       working-directory: ansible
       run: |
         uv sync --locked
-        .venv/bin/ansible-galaxy install -r requirements.yml
+        for try in 1 2 3; do
+          .venv/bin/ansible-galaxy install -r requirements.yml && break
+          if [ "$try" = 3 ]; then
+            echo "::error::ansible-galaxy install failed 3 times"
+            exit 1
+          fi
+          echo "::warning::ansible-galaxy install failed (try $try of 3), retry in $((try * 30))s"
+          sleep $((try * 30))
+        done
         .venv/bin/ansible --version
         echo "ANSIBLE_HOST_PATTERN_MISMATCH=warning" >> "$GITHUB_ENV"
 
