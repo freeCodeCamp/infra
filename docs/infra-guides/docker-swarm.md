@@ -47,6 +47,21 @@ ssh freecodecamp@ops-vm-swarm-mgr-1 docker node inspect --format '{{json .Spec.L
 
 - [oncall](docker-swarm-oncall.md#deployment), [News](docker-swarm-news.md) and [Socrates](docker-swarm-socrates.md#deployment): from the CLI.
 - [API](docker-swarm-api.md): from the `deploy-api.yml` workflow in `freeCodeCamp/freeCodeCamp`.
+- Clients: each language deploys `docker/swarm/stacks/client/stack-client.yml` as the stack `<env>-client-<lang>`, with 1 task on each `web` node. The `deploy-client.yml` workflow in `freeCodeCamp/freeCodeCamp` does not deploy these stacks yet. A later change adds that step. Until then, no client stack runs.
+
+The client stack reads these variables:
+
+| Variable                                                                       | Value                                                                                                                          |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `DOCKER_REGISTRY`, `DEPLOYMENT_TLD`, `DEPLOYMENT_VERSION`                      | The image `learn-client`, as for API                                                                                           |
+| `CLIENT_ENV`                                                                   | `stg` or `prd`. The node label `env` has the short name. `DEPLOYMENT_ENV` has the long name (`staging`), so do not use it here |
+| `CLIENT_LANG`                                                                  | The language code, for example `eng`                                                                                           |
+| `CLIENT_PORT`                                                                  | The host port of the language in `vultr_maps_web_ports` (`ansible/vars/vultr-maps.yml`)                                        |
+| `CLIENT_RELEASE`, `CLIENT_RELEASE_SHA256`                                      | The release and its sha256 from the R2 upload step of the deploy                                                               |
+| `CLIENT_BUCKET`                                                                | `stg-client-releases` or `prd-client-releases`                                                                                 |
+| `CLIENT_R2_ENDPOINT`, `CLIENT_R2_ACCESS_KEY_ID`, `CLIENT_R2_SECRET_ACCESS_KEY` | The read token of the bucket                                                                                                   |
+
+A client task pulls its release from R2 when it starts. The health check start period is 300 s: 12 times the English pull on a staging client VM (16 s), for 12 pulls on one node, and not less than 300 s. The updates are stop-first with parallelism 1, because each node holds 1 task on a host port. 2 of 3 tasks serve during each step.
 
 Each stack's default network sets the MTU option to 1450, the VPC MTU. Docker subtracts 50 bytes for VXLAN, so containers get MTU 1400. `docker stack deploy` does not change an existing network, so the new MTU takes effect only after the stack's network is re-created (`docker stack rm`, then deploy).
 

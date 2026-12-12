@@ -1,0 +1,66 @@
+services:
+  web:
+    image: ${DOCKER_REGISTRY}/${DEPLOYMENT_TLD}/learn-client:${DEPLOYMENT_VERSION}
+    read_only: true
+    environment:
+      - CLIENT_LANG=${CLIENT_LANG}
+      - CLIENT_RELEASE=${CLIENT_RELEASE}
+      - CLIENT_RELEASE_SHA256=${CLIENT_RELEASE_SHA256}
+      - CLIENT_BUCKET=${CLIENT_BUCKET}
+      - RCLONE_CONFIG_R2_TYPE=s3
+      - RCLONE_CONFIG_R2_PROVIDER=Cloudflare
+      - RCLONE_CONFIG_R2_ENDPOINT=${CLIENT_R2_ENDPOINT}
+      - RCLONE_CONFIG_R2_ACCESS_KEY_ID=${CLIENT_R2_ACCESS_KEY_ID}
+      - RCLONE_CONFIG_R2_SECRET_ACCESS_KEY=${CLIENT_R2_SECRET_ACCESS_KEY}
+    ports:
+      - target: 8080
+        published: ${CLIENT_PORT}
+        protocol: tcp
+        mode: host
+    volumes:
+      - type: volume
+        source: cache
+        target: /cache
+      - type: tmpfs
+        target: /data
+      - type: tmpfs
+        target: /config
+    deploy:
+      replicas: 3
+      placement:
+        max_replicas_per_node: 1
+        constraints:
+          - node.labels.role == web
+          - node.labels.env == ${CLIENT_ENV}
+      update_config:
+        parallelism: 1
+        delay: 10s
+        order: stop-first
+        failure_action: rollback
+        monitor: 30s
+      rollback_config:
+        parallelism: 1
+        order: stop-first
+      restart_policy:
+        condition: any
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 300s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+        max-file: "5"
+        compress: "true"
+
+volumes:
+  cache:
+
+networks:
+  default:
+    driver: overlay
+    driver_opts:
+      com.docker.network.driver.mtu: "1450"
