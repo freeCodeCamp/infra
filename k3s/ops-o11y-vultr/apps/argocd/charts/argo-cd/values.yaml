@@ -19,7 +19,7 @@ server:
   resources:
     requests:
       cpu: 50m
-      memory: 64Mi
+      memory: 256Mi
     limits:
       memory: 256Mi
 
@@ -29,7 +29,7 @@ controller:
   resources:
     requests:
       cpu: 100m
-      memory: 256Mi
+      memory: 704Mi
     limits:
       memory: 1Gi
 
@@ -37,7 +37,7 @@ repoServer:
   resources:
     requests:
       cpu: 50m
-      memory: 128Mi
+      memory: 384Mi
     limits:
       memory: 512Mi
 
@@ -45,6 +45,6 @@ redis:
   resources:
     requests:
       cpu: 25m
-      memory: 32Mi
+      memory: 128Mi
     limits:
       memory: 128Mi
