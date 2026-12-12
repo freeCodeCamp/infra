@@ -268,6 +268,6 @@ If the decrypt fails, the current kubeconfig stays as it is. The new file has mo
 - After each Swarm node reboots, the reboot step checks the node. Then it checks the services of the node's tier from the manager. It tries up to 40 times, 30 s apart.
 - If that check fails, no other node of that group reboots. The other groups of the step continue.
 - If a staging reboot fails, the production steps do not run that night. If a production reboot fails, the manager does not reboot.
-- If the staging Swarm check fails, the production steps do not run that night. It checks each staging `api`, `soc` and `nws` node, and each `stg-` service from the manager.
+- If the staging Swarm check fails, the production steps do not run that night. It checks each staging `api`, `soc`, `nws` and `web` node, and each `stg-` service from the manager.
 - The last Swarm check runs on all Swarm nodes and services, also when the production steps did not run.
 - The NGINX check posts its findings to Google Chat. The run summary in Google Chat shows each skipped stage. A failed Swarm check shows as a failed stage in that summary, and the job log has the findings.

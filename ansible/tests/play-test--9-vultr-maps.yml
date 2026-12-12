@@ -138,7 +138,9 @@
         maps_write: upstreams
         maps_env: stg
         maps_upstreams_path: "{{ test_dir }}/refused-upstreams.yaml"
-        vultr_maps_web_ports: {xyz: 5099, eng: 5001}
+        vultr_maps_web_ports:
+          xyz: 5099
+          eng: 5001
         vultr_maps_web_langs: [xyz]
         test_expect: "No client or web port for ['xyz']"
 
@@ -148,7 +150,8 @@
         maps_write: upstreams
         maps_env: stg
         maps_upstreams_path: "{{ test_dir }}/refused-upstreams.yaml"
-        vultr_maps_web_ports: {eng: 5001}
+        vultr_maps_web_ports:
+          eng: 5001
         vultr_maps_web_langs: [swa]
         test_expect: "No client or web port for ['swa']"
 

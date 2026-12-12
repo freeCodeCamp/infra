@@ -36,7 +36,7 @@ on:
         description: 'Swarm nodes to check for state and stray overlay devices'
         type: string
         required: true
-        default: 'prd_api:prd_soc:prd_nws:ops_swarm_mgr'
+        default: 'prd_api:prd_soc:prd_nws:prd_web:ops_swarm_mgr'
       service_prefix:
         description: 'Check only the services with this name prefix; empty checks all'
         type: string
