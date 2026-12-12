@@ -70,6 +70,8 @@ jobs:
           - { group: stg_nws, provider: vultr }
           - { group: prd_soc, provider: vultr }
           - { group: prd_nws, provider: vultr }
+          - { group: stg_web, provider: vultr }
+          - { group: prd_web, provider: vultr }
           - { group: stg_clt, provider: vultr }
           - { group: prd_clt_eng, provider: vultr }
           - { group: prd_clt_chn, provider: vultr }
@@ -104,6 +106,7 @@ jobs:
           - stg_pxy
           - stg_soc
           - stg_nws
+          - stg_web
           - stg_clt
     uses: ./.github/workflows/ansible--update.yml
     with:
@@ -163,6 +166,7 @@ jobs:
           - stg_api
           - stg_soc
           - stg_nws
+          - stg_web
           - stg_clt
     uses: ./.github/workflows/ansible--reboot.yml
     with:
@@ -179,7 +183,7 @@ jobs:
     needs: reboot-stg
     uses: ./.github/workflows/ansible--verify-swarm.yml
     with:
-      hosts: stg_api:stg_soc:stg_nws
+      hosts: stg_api:stg_soc:stg_nws:stg_web
       manager: ops_swarm_mgr
       service_prefix: stg-
       verbosity: "-v"
@@ -201,6 +205,7 @@ jobs:
           - { group: prd_pxy, provider: vultr }
           - { group: prd_soc, provider: vultr }
           - { group: prd_nws, provider: vultr }
+          - { group: prd_web, provider: vultr }
           - { group: prd_clt_eng, provider: vultr }
           - { group: prd_clt_chn, provider: vultr }
           - { group: prd_clt_cnt, provider: vultr }
@@ -271,6 +276,7 @@ jobs:
           - { group: prd_api, provider: vultr }
           - { group: prd_soc, provider: vultr }
           - { group: prd_nws, provider: vultr }
+          - { group: prd_web, provider: vultr }
           - { group: prd_clt_eng, provider: vultr }
           - { group: prd_clt_chn, provider: vultr }
           - { group: prd_clt_cnt, provider: vultr }
@@ -360,7 +366,7 @@ jobs:
       matrix:
         include:
           - {
-              hosts: "stg_api:stg_soc:stg_nws:prd_api:prd_soc:prd_nws:ops_swarm_mgr",
+              hosts: "stg_api:stg_soc:stg_nws:stg_web:prd_api:prd_soc:prd_nws:prd_web:ops_swarm_mgr",
               manager: ops_swarm_mgr,
               provider: vultr,
             }
