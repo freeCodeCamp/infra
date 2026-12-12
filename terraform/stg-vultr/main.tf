@@ -26,12 +26,20 @@ locals {
       }
     }
   ]...)
+
+  web_nodes = {
+    for n in range(1, 4) : "${local.env}-vm-web-${n}" => {
+      role           = "web"
+      plan           = "vc2-4c-8gb"
+      firewall_group = "vultr-base"
+    }
+  }
 }
 
 module "fleet" {
   source = "../modules/vultr-fleet"
 
-  nodes         = merge(local.role_nodes, local.client_nodes)
+  nodes         = merge(local.role_nodes, local.client_nodes, local.web_nodes)
   snapshot_id   = var.snapshot_id
   ssh_key_names = var.ssh_key_names
 }
