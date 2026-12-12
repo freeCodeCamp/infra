@@ -11,7 +11,7 @@ Run every command from the repo root unless the step says otherwise.
 ## Preconditions
 
 - Your shell is on the tailnet, and direnv loads `terraform/ops-swarm-vultr/.envrc` and `ansible/.envrc`.
-- The workers are in the groups `stg_api`, `stg_soc`, `stg_nws`, `prd_api`, `prd_soc` and `prd_nws`. The proxy and client VMs are not Swarm nodes.
+- The workers are in the groups `stg_api`, `stg_soc`, `stg_nws`, `stg_web`, `prd_api`, `prd_soc`, `prd_nws` and `prd_web`. The proxy and client VMs are not Swarm nodes.
 
 ## 1. Find the image
 
@@ -72,7 +72,7 @@ Keep `variable_ssh=true`. The api deploy reaches the manager through Tailscale S
 ## 6. Form the new Swarm
 
 ```sh
-ansible-playbook -i inventory/vultr.yml -i inventory/constructed.yml play-swarm--form.yml -e swarm_manager_group=ops_swarm_mgr -e swarm_worker_group=stg_api:stg_soc:stg_nws:prd_api:prd_soc:prd_nws -e swarm_rejoin=true
+ansible-playbook -i inventory/vultr.yml -i inventory/constructed.yml play-swarm--form.yml -e swarm_manager_group=ops_swarm_mgr -e swarm_worker_group=stg_api:stg_soc:stg_nws:stg_web:prd_api:prd_soc:prd_nws:prd_web -e swarm_rejoin=true
 ```
 
 The play initialises the Swarm on the new manager. With `swarm_rejoin=true`, each worker that is in the old Swarm leaves it and joins the new one. The play then applies the node labels.

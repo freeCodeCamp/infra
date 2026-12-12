@@ -11,6 +11,8 @@
       stg-vm-api-1: {env: stg, role: api, api.enabled: "true", api.variant: dev}
       prd-vm-soc-1: {env: prd, role: soc, socrates.enabled: "true", socrates.variant: org}
       prd-vm-nws-1: {env: prd, role: nws, jms.enabled: "true", jms.variant: org}
+      stg-vm-web-1: {env: stg, role: web}
+      prd-vm-web-3: {env: prd, role: web}
       tst-vm-wkr-1: {env: tst, role: wkr}
       tst-vm-api-1: {env: tst, role: api}
       ops-vm-swarm-mgr-1: {env: ops, role: swarm-mgr}

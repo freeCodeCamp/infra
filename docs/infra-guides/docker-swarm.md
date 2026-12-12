@@ -28,13 +28,13 @@ A `hotfix-*` branch cannot deploy to staging. To test a hotfix on staging, merge
 
 The stack files use the node labels in their placement constraints. The play makes the labels from the host name `<env>-vm-<role>-<n>` (`ansible/vars/swarm.yml`).
 
-| Label                                  | Value                                                  |
-| -------------------------------------- | ------------------------------------------------------ |
-| `env`                                  | `stg`, `prd`, or `ops` on the manager                  |
-| `role`                                 | `api`, `soc`, `nws`, or `swarm-mgr` on the manager     |
-| `api.enabled`, `api.variant`           | On `api` nodes: `true`, and `dev` (stg) or `org` (prd) |
-| `socrates.enabled`, `socrates.variant` | On `soc` nodes: `true`, and `dev` (stg) or `org` (prd) |
-| `jms.enabled`, `jms.variant`           | On `nws` nodes: `true`, and `dev` (stg) or `org` (prd) |
+| Label                                  | Value                                                     |
+| -------------------------------------- | --------------------------------------------------------- |
+| `env`                                  | `stg`, `prd`, or `ops` on the manager                     |
+| `role`                                 | `api`, `soc`, `nws`, `web`, or `swarm-mgr` on the manager |
+| `api.enabled`, `api.variant`           | On `api` nodes: `true`, and `dev` (stg) or `org` (prd)    |
+| `socrates.enabled`, `socrates.variant` | On `soc` nodes: `true`, and `dev` (stg) or `org` (prd)    |
+| `jms.enabled`, `jms.variant`           | On `nws` nodes: `true`, and `dev` (stg) or `org` (prd)    |
 
 Read the labels on the manager:
 

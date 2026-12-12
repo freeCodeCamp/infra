@@ -27,7 +27,7 @@ Run every command from the repo root unless the step says otherwise.
 
 ## Reach a host that is not on the tailnet
 
-The `pxy`, `api`, `soc` and `nws` VMs are not on the tailnet, so `ssh freecodecamp@<instance>` does not find them. Connect through the Swarm manager to the VPC address of the VM. The steps in each alert section below then work with this `ssh` command.
+The `pxy`, `api`, `soc`, `nws` and `web` VMs are not on the tailnet, so `ssh freecodecamp@<instance>` does not find them. Connect through the Swarm manager to the VPC address of the VM. The steps in each alert section below then work with this `ssh` command.
 
 1. Get the VPC address of the VM. Use the `instance` label of the alert. From `ansible/`, with `VULTR_API_KEY` set:
 
@@ -35,7 +35,7 @@ The `pxy`, `api`, `soc` and `nws` VMs are not on the tailnet, so `ssh freecodeca
    ansible-inventory -i inventory/vultr.yml --host <instance> | jq -r .vultr_internal_ip
    ```
 
-   For an `api`, `soc` or `nws` VM, the manager also has the address, with no API key:
+   For an `api`, `soc`, `nws` or `web` VM, the manager also has the address, with no API key:
 
    ```sh
    ssh freecodecamp@ops-vm-swarm-mgr-1 docker node inspect -f '{{.Status.Addr}}' <instance>
@@ -128,7 +128,7 @@ A host does not send metrics for about 5 minutes. The alert does not cover the N
 - The host has sent metrics in the last day, but not in the last 2 minutes. Fluent Bit on the host reads the node exporter and sends the metrics. If Fluent Bit stops, this alert fires.
 - A destroyed or rebuilt Vultr VM alerts until it sends again or until it has been gone for 1 day. Silence the alert for that `instance` before you destroy the VM.
 
-1. Connect to the host. Use the `instance` label of the alert. For a `pxy`, `api`, `soc` or `nws` VM, use `ssh -J` as in [Reach a host that is not on the tailnet](#reach-a-host-that-is-not-on-the-tailnet), here and in each step below:
+1. Connect to the host. Use the `instance` label of the alert. For a `pxy`, `api`, `soc`, `nws` or `web` VM, use `ssh -J` as in [Reach a host that is not on the tailnet](#reach-a-host-that-is-not-on-the-tailnet), here and in each step below:
 
    ```sh
    ssh freecodecamp@<instance> uptime

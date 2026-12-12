@@ -15,6 +15,8 @@
       prd_nws: [prd-vm-nws-1]
       prd_clt: [prd-vm-clt-eng-0]
       prd_clt_eng: [prd-vm-clt-eng-0]
+      stg_web: [stg-vm-web-1]
+      prd_web: [prd-vm-web-1]
       ops_swarm_mgr: [ops-vm-swarm-mgr-1]
       ops_o11y_vultr: [ops-vm-o11y-1]
       vultr_pxy: [prd-vm-pxy-2]
@@ -63,5 +65,7 @@
       loop:
         - key: ops-vm-o11y-1
           value: [ops_o11y_vultr, provider_vultr]
+        - key: prd-vm-web-1
+          value: [prd_web, provider_vultr]
       loop_control:
         label: "{{ item.key }}"
