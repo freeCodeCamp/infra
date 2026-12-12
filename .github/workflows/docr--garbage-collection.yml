@@ -30,6 +30,7 @@ jobs:
           WINDOW_CHECK: ${{ inputs.window_check }}
           WORKFLOWS: |
             freeCodeCamp:deploy-api.yml
+            freeCodeCamp:deploy-client.yml
             freeCodeCamp:docker-docr.yml
             freeCodeCamp:docker-docr-cleanup.yml
             news:deploy-eng.yml
