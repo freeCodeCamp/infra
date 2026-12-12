@@ -25,9 +25,9 @@ spec:
   resources:
     requests:
       cpu: 250m
-      memory: 512Mi
+      memory: 1728Mi
     limits:
-      memory: 2Gi
+      memory: 3Gi
 ---
 apiVersion: operator.victoriametrics.com/v1
 kind: VLSingle
@@ -56,9 +56,9 @@ spec:
   resources:
     requests:
       cpu: 250m
-      memory: 512Mi
+      memory: 1152Mi
     limits:
-      memory: 2Gi
+      memory: 3Gi
 ---
 apiVersion: operator.victoriametrics.com/v1
 kind: VLSingle
@@ -87,6 +87,6 @@ spec:
   resources:
     requests:
       cpu: 250m
-      memory: 512Mi
+      memory: 1152Mi
     limits:
-      memory: 2Gi
+      memory: 3Gi

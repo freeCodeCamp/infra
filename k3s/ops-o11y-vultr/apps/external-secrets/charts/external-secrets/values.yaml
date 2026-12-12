@@ -1,9 +1,18 @@
 installCRDs: true
 replicaCount: 2
 leaderElect: true
+resources:
+  requests:
+    memory: 384Mi
 
 webhook:
   replicaCount: 2
+  resources:
+    requests:
+      memory: 128Mi
 
 certController:
   replicaCount: 2
+  resources:
+    requests:
+      memory: 256Mi
