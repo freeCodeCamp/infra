@@ -11,6 +11,13 @@
       - maps_env in ['stg', 'prd']
     fail_msg: "maps_env {{ maps_env }} has no {{ maps_write }} output"
 
+- name: Refuse a web language with no client or no web port
+  ansible.builtin.assert:
+    that:
+      - vultr_maps_web_langs | difference(vultr_maps_client_langs) | length == 0
+      - vultr_maps_web_langs | difference(vultr_maps_web_ports.keys() | list) | length == 0
+    fail_msg: "No client or web port for {{ vultr_maps_web_langs | difference(vultr_maps_client_langs | intersect(vultr_maps_web_ports.keys() | list)) }}"
+
 - name: Keep the VPC addresses that were read
   ansible.builtin.set_fact:
     maps_addr:

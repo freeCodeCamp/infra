@@ -51,6 +51,7 @@
         index_var: index
       vars:
         maps_env: stg
+        vultr_maps_web_langs: []
 
     - name: Refuse a host with no VPC address
       ansible.builtin.include_tasks: vultr-maps-refused.yml
@@ -58,6 +59,7 @@
         maps_write: upstreams
         maps_env: stg
         maps_upstreams_path: "{{ test_dir }}/refused-upstreams.yaml"
+        vultr_maps_web_langs: []
         test_expect: "{{ test_absent }}"
 
     - name: Add the host that was left out
@@ -70,6 +72,7 @@
       vars:
         maps_write: everything
         maps_env: stg
+        vultr_maps_web_langs: []
         test_expect: maps_write
 
     - name: Refuse an unknown environment
@@ -77,6 +80,7 @@
       vars:
         maps_write: upstreams
         maps_env: tst
+        vultr_maps_web_langs: []
         test_expect: maps_env
 
     - name: Refuse an upstream map for the manager
@@ -85,6 +89,7 @@
         maps_write: upstreams
         maps_env: ops
         maps_upstreams_path: "{{ test_dir }}/refused-upstreams.yaml"
+        vultr_maps_web_langs: []
         test_expect: maps_env
 
     - name: Render the upstream map
@@ -92,6 +97,7 @@
       vars:
         maps_write: upstreams
         maps_env: stg
+        vultr_maps_web_langs: []
 
     - name: Read the upstream map
       ansible.builtin.set_fact:
@@ -119,3 +125,48 @@
       loop: "{{ test_blocks }}"
       loop_control:
         label: "{{ item.name }}"
+
+    - name: Add the web nodes with fake VPC addresses
+      ansible.builtin.add_host:
+        name: "stg-vm-web-{{ item }}"
+        maps_vpc_ip: "198.51.100.{{ 210 + item }}"
+      loop: [1, 2, 3]
+
+    - name: Refuse a web language with no client
+      ansible.builtin.include_tasks: vultr-maps-refused.yml
+      vars:
+        maps_write: upstreams
+        maps_env: stg
+        maps_upstreams_path: "{{ test_dir }}/refused-upstreams.yaml"
+        vultr_maps_web_ports: {xyz: 5099, eng: 5001}
+        vultr_maps_web_langs: [xyz]
+        test_expect: "No client or web port for ['xyz']"
+
+    - name: Refuse a client language with no web port
+      ansible.builtin.include_tasks: vultr-maps-refused.yml
+      vars:
+        maps_write: upstreams
+        maps_env: stg
+        maps_upstreams_path: "{{ test_dir }}/refused-upstreams.yaml"
+        vultr_maps_web_ports: {eng: 5001}
+        vultr_maps_web_langs: [swa]
+        test_expect: "No client or web port for ['swa']"
+
+    - name: Render the upstream map with swa on the web nodes
+      ansible.builtin.include_tasks: ../tasks/vultr-maps.yml
+      vars:
+        maps_write: upstreams
+        maps_env: stg
+        vultr_maps_web_langs: [swa]
+
+    - name: Assert swa points at the 3 web nodes on its port and eng stays on its VMs
+      ansible.builtin.assert:
+        that:
+          - (test_web | selectattr('name', 'eq', 'client-swa') | first).servers == ['198.51.100.211:5010', '198.51.100.212:5010', '198.51.100.213:5010']
+          - (test_web | selectattr('name', 'eq', 'client-eng') | first).servers | select('match', '.*:50505$') | list | length == 2
+          - "'stg-vm-clt-swa-0' not in vultr_maps_names"
+          - "'stg-vm-clt-eng-0' in vultr_maps_names"
+      vars:
+        maps_env: stg
+        vultr_maps_web_langs: [swa]
+        test_web: "{{ (lookup('ansible.builtin.file', maps_upstreams_path) | from_yaml).nginx_upstreams }}"

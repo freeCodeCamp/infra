@@ -25,5 +25,9 @@ nginx_upstreams:
   - name: client-{{ lang }}
     least_conn: true
     servers:
+{% if lang in vultr_maps_web_langs %}
+{{ servers('^' ~ maps_env ~ '-vm-web-[0-9]+$', [vultr_maps_web_ports[lang]]) }}
+{% else %}
 {{ servers('^' ~ maps_env ~ '-vm-clt-' ~ lang ~ '-[0-9]+$', vultr_maps_client_ports) }}
+{% endif %}
 {% endfor %}

@@ -153,6 +153,19 @@ A re-created VM has new addresses. Render the upstream map again (step 5), encry
 
 Each Vultr host sends its own metrics. Fluent Bit reads the node exporter on the VPC address and sends the metrics to `fluent_bit_vlagent_host`. The base play installs this, so a rebuilt VM needs no render for monitoring. To change only the Fluent Bit config, run `play-vultr--fluent-bit.yml -e variable_host=<group>`. The o11y nodes do not send metrics this way (`fluent_bit_push_metrics: false`), because the cluster scrapes them.
 
+### Move a Client Language to the Web Nodes
+
+`vultr_maps_web_langs` in `ansible/vars/vultr-maps.yml` lists the languages that the web nodes serve. The upstream `client-<lang>` of a listed language names the 3 web nodes on its port in `vultr_maps_web_ports`. Each other language keeps its client VMs on ports 50505 and 52525. The render refuses a listed language with no client or no web port.
+
+To move a language, do these steps. The list applies to both tiers. Do steps 2 to 4 on staging first, then on production.
+
+1. Add the language to `vultr_maps_web_langs` and merge the change to `main`.
+2. Render the upstream map of the tier (step 5 of [Configure a Vultr Environment](#configure-a-vultr-environment)).
+3. Encrypt the map and commit the envelope (step 6).
+4. Run `play-vultr--nginx.yml -e variable_host=<tier>_pxy`.
+
+To roll back a language, remove it from `vultr_maps_web_langs`. Then do steps 2 to 4 again. A rollback works only while the client VMs of the language exist.
+
 ### Private network input
 
 The VPC range and the metrics receiver address are not in this repository. `provider_vultr.yml` reads both from the 1Password item `ops-vultr-private-network` in the vault `Infra-IaC-ESO`. The field `vpc_cidr` holds the private range in CIDR form and gives `vultr_vpc_cidr`. The field `vlagent_host` holds the IPv4 address of the receiver and gives `fluent_bit_vlagent_host`. A play that reads either variable on a Vultr host needs `op` signed in to `freecodecamp.1password.com`. The CI tests give `vultr_vpc_cidr` with `-e` and need no `op`.
