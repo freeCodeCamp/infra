@@ -1,0 +1,39 @@
+kind: CronJob
+schedule: "*/10 * * * *"
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
+
+deschedulerPolicyAPIVersion: descheduler/v1alpha2
+deschedulerPolicy:
+  maxNoOfPodsToEvictPerNamespace: 1
+  profiles:
+    - name: o11y-balance
+      pluginConfig:
+        - name: DefaultEvictor
+          args:
+            podProtections:
+              defaultDisabled:
+                - PodsWithLocalStorage
+              extraEnabled:
+                - PodsWithPVC
+            nodeFit: true
+        - name: LowNodeUtilization
+          args:
+            useDeviationThresholds: true
+            thresholds:
+              memory: 3
+            targetThresholds:
+              memory: 3
+            evictableNamespaces:
+              exclude:
+                - kube-system
+                - descheduler
+      plugins:
+        balance:
+          enabled:
+            - LowNodeUtilization
