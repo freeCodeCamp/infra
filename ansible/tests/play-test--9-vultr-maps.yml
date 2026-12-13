@@ -173,3 +173,31 @@
         maps_env: stg
         vultr_maps_web_langs: [swa]
         test_web: "{{ (lookup('ansible.builtin.file', maps_upstreams_path) | from_yaml).nginx_upstreams }}"
+
+    - name: Render the upstream map with every language on the web nodes
+      ansible.builtin.include_tasks: ../tasks/vultr-maps.yml
+      vars:
+        maps_write: upstreams
+        maps_env: stg
+        vultr_maps_web_langs: "{{ vultr_maps_client_langs }}"
+
+    - name: Assert no client VM is named when every language is on the web nodes
+      ansible.builtin.assert:
+        that:
+          - vultr_maps_names | select('match', '^stg-vm-clt-') | list | length == 0
+        quiet: true
+      vars:
+        maps_env: stg
+        vultr_maps_web_langs: "{{ vultr_maps_client_langs }}"
+
+    - name: Assert each client block names the 3 web nodes on its language's port
+      ansible.builtin.assert:
+        that:
+          - got.servers == ['198.51.100.211', '198.51.100.212', '198.51.100.213'] | map('regex_replace', '$', ':' ~ vultr_maps_web_ports[item]) | list
+        fail_msg: "client-{{ item }}: {{ got.servers }}"
+        quiet: true
+      vars:
+        maps_env: stg
+        vultr_maps_web_langs: "{{ vultr_maps_client_langs }}"
+        got: "{{ (lookup('ansible.builtin.file', maps_upstreams_path) | from_yaml).nginx_upstreams | selectattr('name', 'eq', 'client-' ~ item) | first }}"
+      loop: "{{ vultr_maps_client_langs }}"
