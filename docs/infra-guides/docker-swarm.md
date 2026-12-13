@@ -47,7 +47,7 @@ ssh freecodecamp@ops-vm-swarm-mgr-1 docker node inspect --format '{{json .Spec.L
 
 - [oncall](docker-swarm-oncall.md#deployment), [News](docker-swarm-news.md) and [Socrates](docker-swarm-socrates.md#deployment): from the CLI.
 - [API](docker-swarm-api.md): from the `deploy-api.yml` workflow in `freeCodeCamp/freeCodeCamp`.
-- Clients: each language deploys `docker/swarm/stacks/client/stack-client.yml` as the stack `<env>-client-<lang>`, with 1 task on each `web` node. The `deploy-client.yml` workflow in `freeCodeCamp/freeCodeCamp` does not deploy these stacks yet. A later change adds that step. Until then, no client stack runs.
+- Clients: each language deploys `docker/swarm/stacks/client/stack-client.yml` as the stack `<env>-client-<lang>`, with 1 task on each `web` node. Each language job of the `deploy-client.yml` workflow in `freeCodeCamp/freeCodeCamp` deploys its stack in the same run as the VM upload. In the housekeeping window (Wed and Sat, 00:00-06:00 UTC), the job stops before the stack deploy; run the workflow again after 06:00 UTC.
 
 The client stack reads these variables:
 

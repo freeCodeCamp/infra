@@ -113,6 +113,7 @@ Deploy each stack by its guide.
 - `stg-news`, `prd-news`: [docker-swarm-news.md](../infra-guides/docker-swarm-news.md).
 - `stg-socrates`, `prd-socrates`: [docker-swarm-socrates.md](../infra-guides/docker-swarm-socrates.md).
 - `stg-api`, `prd-api`: in `freeCodeCamp/freeCodeCamp`, run the workflow `deploy-api.yml` for each environment. Its `TS_MACHINE_NAME` secret must name `ops-vm-swarm-mgr-1`.
+- `stg-client-<lang>`, `prd-client-<lang>`: in `freeCodeCamp/freeCodeCamp`, run the workflow `deploy-client.yml` for each environment, with `target_language` `all`: from `prod-current` for `prd`, from `main` or `prod-staging` for `stg`. Its `TS_MACHINE_NAME` secret in the `<env>-clients` environment must name `ops-vm-swarm-mgr-1`. Do not run it on Wed or Sat between 00:00 and 06:00 UTC: in that window the job stops before the stack deploy.
 
 Check that each service has its replicas:
 
