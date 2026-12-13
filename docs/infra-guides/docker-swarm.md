@@ -63,6 +63,8 @@ The client stack reads these variables:
 
 A client task pulls its release from R2 when it starts. The health check start period is 300 s: 12 times the English pull on a staging client VM (16 s), for 12 pulls on one node, and not less than 300 s. The updates are stop-first with parallelism 1, because each node holds 1 task on a host port. 2 of 3 tasks serve during each step.
 
+Each line of a client task log has the field `attrs.CLIENT_LANG`, the language code. In VictoriaLogs, find the logs of one language with `role:web attrs.CLIENT_LANG:kor`. The deploy reads the stack file from the manager's `~/infra` checkout, and nothing updates that checkout on its own. After a merge, pull it on the manager with `git -C ~/infra pull --ff-only`. A task gets the field at the first deploy after the pull.
+
 Each stack's default network sets the MTU option to 1450, the VPC MTU. Docker subtracts 50 bytes for VXLAN, so containers get MTU 1400. `docker stack deploy` does not change an existing network, so the new MTU takes effect only after the stack's network is re-created (`docker stack rm`, then deploy).
 
 ## Stray Overlay Device
