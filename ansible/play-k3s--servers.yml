@@ -8,6 +8,12 @@
     first_host: "{{ k3s_init_host }}"
 
   tasks:
+    - name: Refuse a missing VPC range
+      ansible.builtin.assert:
+        that:
+          - vultr_vpc_cidr | length > 0
+        quiet: true
+
     - name: Validate group_vars
       ansible.builtin.assert:
         that:

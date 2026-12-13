@@ -23,7 +23,7 @@ ansible-inventory -i inventory/digitalocean.yml --graph
 ansible-inventory -i inventory/vultr.yml -i inventory/constructed.yml --graph
 ```
 
-The Vultr inventory needs `VULTR_API_KEY`. `ansible/.envrc` loads it from `vultr/.env.enc` when that envelope exists and `CLAUDECODE` is not set. With no key, the inventory gives `HTTP Error 401: Unauthorized`. With no key or no `vultr.cloud` collection, the inventory has no hosts, and the play stops with `Could not match supplied host pattern`.
+The Vultr inventory needs `VULTR_API_KEY`. `ansible/.envrc` loads it from `vultr/.env.enc` when that envelope exists and `CLAUDECODE` is not set. The same envelope gives `TF_VAR_vpc_cidr`, the VPC range (see [Private Network Input](#private-network-input)). With no key, the inventory gives `HTTP Error 401: Unauthorized`. With no key or no `vultr.cloud` collection, the inventory has no hosts, and the play stops with `Could not match supplied host pattern`.
 
 The DigitalOcean inventory needs the `DO_API_TOKEN` of the main team. `ansible/.envrc` does not load it. Run each DigitalOcean command in the subshell of [runbook 04](../runbooks/04-secrets-decrypt.md#3-run-commands-with-the-secrets-in-the-environment-dotenv-only), step 3. From `ansible/`, the envelope path is `../../infra-secrets/do-primary/.env.enc`.
 
@@ -166,9 +166,14 @@ To move a language, do these steps. The list applies to both tiers. Do steps 2 t
 
 To roll back a language, remove it from `vultr_maps_web_langs`. Then do steps 2 to 4 again. A rollback works only while the client VMs of the language exist.
 
-### Private network input
+### Private Network Input
 
-The VPC range and the metrics receiver address are not in this repository. `provider_vultr.yml` reads both from the 1Password item `ops-vultr-private-network` in the vault `Infra-IaC-ESO`. The field `vpc_cidr` holds the private range in CIDR form and gives `vultr_vpc_cidr`. The field `vlagent_host` holds the IPv4 address of the receiver and gives `fluent_bit_vlagent_host`. A play that reads either variable on a Vultr host needs `op` signed in to `freecodecamp.1password.com`. The CI tests give `vultr_vpc_cidr` with `-e` and need no `op`.
+The VPC range and the metrics receiver address are not in this repository.
+
+- The VPC range: `provider_vultr.yml` reads `TF_VAR_vpc_cidr` from the environment and gives `vultr_vpc_cidr`. `ansible/.envrc` loads it from `vultr/.env.enc`, the envelope that also gives `TF_VAR_vpc_cidr` to `terraform/vultr-base`. A play that reads the range stops with `TF_VAR_vpc_cidr is not set` when the variable is empty. Run the play from `ansible/` so that direnv loads the envelope.
+- The receiver address: `provider_vultr.yml` reads the field `vlagent_host` of the 1Password item `ops-vultr-private-network` in the vault `Infra-IaC-ESO`. It gives `fluent_bit_vlagent_host`. A play that reads it on a Vultr host needs `op` signed in to `freecodecamp.1password.com`.
+
+The CI tests give the range as `TF_VAR_vpc_cidr=198.51.100.0/24` and need no `op`.
 
 ### Sender token
 
