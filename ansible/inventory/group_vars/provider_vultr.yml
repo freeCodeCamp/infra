@@ -1,8 +1,7 @@
 ---
 vultr_private_net_op: ops-vultr-private-network
-vultr_vpc_cidr:
-  "{{ lookup('community.general.onepassword', vultr_private_net_op,
-  field='vpc_cidr', vault='Infra-IaC-ESO', account_id='freecodecamp.1password.com') }}"
+vultr_vpc_cidr: "{{ lookup('ansible.builtin.env', 'TF_VAR_vpc_cidr')
+  or undef(hint='TF_VAR_vpc_cidr is not set. Run from ansible/, where direnv loads vultr/.env.enc.') }}"
 vultr_internet_check_url: "http://archive.ubuntu.com/ubuntu/dists/{{ ansible_facts['distribution_release'] }}/Release"
 vultr_internet_check_delay: 10
 vultr_first_configure_marker: /var/lib/freecodecamp-first-configure

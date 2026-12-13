@@ -78,7 +78,16 @@ jobs:
       - name: Unit Test the Constructed Inventory Groups
         run: |
           source .venv/bin/activate
-          ansible-playbook --check -i tests/inventory/fixture.yml -i inventory/constructed.yml -e vultr_vpc_cidr=198.51.100.0/24 tests/play-test--7-inventory-groups.yml
+          TF_VAR_vpc_cidr=198.51.100.0/24 ansible-playbook --check -i tests/inventory/fixture.yml -i inventory/constructed.yml tests/play-test--7-inventory-groups.yml
+
+      - name: Unit Test the Refusal of an Empty VPC Range
+        run: |
+          source .venv/bin/activate
+          if out=$(TF_VAR_vpc_cidr='' ansible-playbook --check -i tests/inventory/fixture.yml -i inventory/constructed.yml tests/play-test--7-inventory-groups.yml 2>&1); then
+            echo "$out"
+            exit 1
+          fi
+          grep -q 'TF_VAR_vpc_cidr is not set' <<<"$out" || { echo "$out"; exit 1; }
 
       - name: Unit Test the Swarm Labels
         run: |

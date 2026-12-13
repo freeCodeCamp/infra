@@ -23,7 +23,7 @@ ansible-inventory -i inventory/digitalocean.yml --graph
 ansible-inventory -i inventory/vultr.yml -i inventory/constructed.yml --graph
 ```
 
-The Vultr inventory needs `VULTR_API_KEY`. `ansible/.envrc` loads it from `vultr/.env.enc` when that envelope exists and `CLAUDECODE` is not set. With no key, the inventory gives `HTTP Error 401: Unauthorized`. With no key or no `vultr.cloud` collection, the inventory has no hosts, and the play stops with `Could not match supplied host pattern`.
+The Vultr inventory needs `VULTR_API_KEY`. `ansible/.envrc` loads it from `vultr/.env.enc` when that envelope exists and `CLAUDECODE` is not set. The same envelope gives `TF_VAR_vpc_cidr`, the VPC range (see [Private Network Input](#private-network-input)). With no key, the inventory gives `HTTP Error 401: Unauthorized`. With no key or no `vultr.cloud` collection, the inventory has no hosts, and the play stops with `Could not match supplied host pattern`.
 
 The DigitalOcean inventory needs the `DO_API_TOKEN` of the main team. `ansible/.envrc` does not load it. Run each DigitalOcean command in the subshell of [runbook 04](../runbooks/04-secrets-decrypt.md#3-run-commands-with-the-secrets-in-the-environment-dotenv-only), step 3. From `ansible/`, the envelope path is `../../infra-secrets/do-primary/.env.enc`.
 
@@ -157,18 +157,27 @@ Each Vultr host sends its own metrics. Fluent Bit reads the node exporter on the
 
 `vultr_maps_web_langs` in `ansible/vars/vultr-maps.yml` lists the languages that the web nodes serve. The upstream `client-<lang>` of a listed language names the 3 web nodes on its port in `vultr_maps_web_ports`. Each other language keeps its client VMs on ports 50505 and 52525. The render refuses a listed language with no client or no web port.
 
-To move a language, do these steps. The list applies to both tiers. Do steps 2 to 4 on staging first, then on production.
+To move a language, do these steps. The list applies to both tiers. Do steps 2 to 8 on staging first, then on production.
 
 1. Add the language to `vultr_maps_web_langs` and merge the change to `main`.
-2. Render the upstream map of the tier (step 5 of [Configure a Vultr Environment](#configure-a-vultr-environment)).
-3. Encrypt the map and commit the envelope (step 6).
-4. Run `play-vultr--nginx.yml -e variable_host=<tier>_pxy`.
+2. From each proxy of the tier, request `/learn` from each web node on the port of the language. Compare each answer with the answer of a client VM of the language on port 50505. The status and the size must be the same. The proxies are not on the tailnet, so connect through the manager ([runbook 19](../runbooks/19-o11y-alerts.md#reach-a-host-that-is-not-on-the-tailnet)). The proxy removes the `/<language>` prefix before it sends a request on, so do not add the prefix.
+3. Render the upstream map of the tier (step 5 of [Configure a Vultr Environment](#configure-a-vultr-environment)).
+4. Encrypt the map and commit the envelope (step 6).
+5. Run `play-vultr--nginx.yml -e variable_host=<tier>_pxy --check --diff`. On each proxy, only the block `upstream client-<lang>` must change. If another line changes, stop and find the cause.
+6. On each proxy, request pages of the language through NGINX on that proxy, for example `curl -sk -H 'Host: www.freecodecamp.dev' 'https://127.0.0.1/korean/learn?cb=<time>'`. Record the status, `Location` and size of each answer. A public request cannot select a proxy, so do not use only the public site.
+7. Run the play again without `--check`. On production, run it first with `-e variable_host=prd-vm-pxy-1`, do step 8, then run it with `-e variable_host=prd_pxy`.
+8. On each proxy that the play changed, send the requests of step 6 again. The status, `Location` and size must be the same. In VictoriaLogs, the log line of each request on that proxy must show a web node address on the port of the language in `upstream`.
 
-To roll back a language, remove it from `vultr_maps_web_langs`. Then do steps 2 to 4 again. A rollback works only while the client VMs of the language exist.
+To roll back a language at once, revert the envelope commit in `../infra-secrets`. Then run `play-vultr--nginx.yml -e variable_host=<tier>_pxy`. This needs no render. The next render moves the language to the web nodes again. Thus, also remove the language from `vultr_maps_web_langs`, and do steps 3 to 8 again. A rollback works only while the client VMs of the language exist.
 
-### Private network input
+### Private Network Input
 
-The VPC range and the metrics receiver address are not in this repository. `provider_vultr.yml` reads both from the 1Password item `ops-vultr-private-network` in the vault `Infra-IaC-ESO`. The field `vpc_cidr` holds the private range in CIDR form and gives `vultr_vpc_cidr`. The field `vlagent_host` holds the IPv4 address of the receiver and gives `fluent_bit_vlagent_host`. A play that reads either variable on a Vultr host needs `op` signed in to `freecodecamp.1password.com`. The CI tests give `vultr_vpc_cidr` with `-e` and need no `op`.
+The VPC range and the metrics receiver address are not in this repository.
+
+- The VPC range: `provider_vultr.yml` reads `TF_VAR_vpc_cidr` from the environment and gives `vultr_vpc_cidr`. `ansible/.envrc` loads it from `vultr/.env.enc`, the envelope that also gives `TF_VAR_vpc_cidr` to `terraform/vultr-base`. A play that reads the range stops with `TF_VAR_vpc_cidr is not set` when the variable is empty. Run the play from `ansible/` so that direnv loads the envelope.
+- The receiver address: `provider_vultr.yml` reads the field `vlagent_host` of the 1Password item `ops-vultr-private-network` in the vault `Infra-IaC-ESO`. It gives `fluent_bit_vlagent_host`. A play that reads it on a Vultr host needs `op` signed in to `freecodecamp.1password.com`.
+
+The CI tests give the range as `TF_VAR_vpc_cidr=198.51.100.0/24` and need no `op`.
 
 ### Sender token
 
