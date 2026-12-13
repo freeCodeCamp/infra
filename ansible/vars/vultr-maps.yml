@@ -37,7 +37,7 @@ vultr_maps_web_ports:
   swa: 5010
   kor: 5011
   ara: 5012
-vultr_maps_web_langs: [kor]
+vultr_maps_web_langs: [eng, chn, cnt, esp, ger, ita, jpn, por, ukr, swa, kor, ara]
 vultr_maps_role_names: "{{ ['pxy', 'api', 'soc', 'nws'] | product(['1', '2', '3']) | map('join', '-') | map('regex_replace', '^', maps_env ~ '-vm-') | list }}"
 vultr_maps_vm_langs: "{{ vultr_maps_client_langs | difference(vultr_maps_web_langs) }}"
 vultr_maps_client_names: "{{ vultr_maps_vm_langs | product(['0', '1']) | map('join', '-') | map('regex_replace', '^', maps_env ~ '-vm-clt-') | list }}"
