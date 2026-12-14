@@ -10,20 +10,6 @@ vultr_maps_jms_ports:
   ukr: 4008
 vultr_maps_api_ports: [2345, 2346]
 vultr_maps_socrates_ports: [4010, 4011]
-vultr_maps_client_ports: [50505, 52525]
-vultr_maps_client_langs:
-  - eng
-  - chn
-  - cnt
-  - esp
-  - ger
-  - ita
-  - jpn
-  - por
-  - ukr
-  - swa
-  - kor
-  - ara
 vultr_maps_web_ports:
   eng: 5001
   chn: 5002
@@ -37,9 +23,5 @@ vultr_maps_web_ports:
   swa: 5010
   kor: 5011
   ara: 5012
-vultr_maps_web_langs: [eng, chn, cnt, esp, ger, ita, jpn, por, ukr, swa, kor, ara]
-vultr_maps_role_names: "{{ ['pxy', 'api', 'soc', 'nws'] | product(['1', '2', '3']) | map('join', '-') | map('regex_replace', '^', maps_env ~ '-vm-') | list }}"
-vultr_maps_vm_langs: "{{ vultr_maps_client_langs | difference(vultr_maps_web_langs) }}"
-vultr_maps_client_names: "{{ vultr_maps_vm_langs | product(['0', '1']) | map('join', '-') | map('regex_replace', '^', maps_env ~ '-vm-clt-') | list }}"
-vultr_maps_web_names: "{{ ['1', '2', '3'] | map('regex_replace', '^', maps_env ~ '-vm-web-') | list if vultr_maps_web_langs | length > 0 else [] }}"
-vultr_maps_names: "{{ vultr_maps_role_names + vultr_maps_client_names + vultr_maps_web_names }}"
+vultr_maps_roles: [pxy, api, soc, nws, web]
+vultr_maps_names: "{{ vultr_maps_roles | product(['1', '2', '3']) | map('join', '-') | map('regex_replace', '^', maps_env ~ '-vm-') | list }}"

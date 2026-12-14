@@ -5,7 +5,6 @@ strict: false
 groups:
   ops_o11y_vultr: "vultr_label | default('') is match('^ops-vm-o11y-[0-9]+$')"
   vultr_pxy: "vultr_label | default('') is match('^(stg|prd)-vm-pxy-[0-9]+$')"
-  vultr_clt: "vultr_label | default('') is match('^(stg|prd)-vm-clt-')"
 
 compose:
   node_exporter_systemd_unit_include:
@@ -16,9 +15,5 @@ keyed_groups:
   - key: "vultr_label | regex_replace('-[0-9]+$', '') | replace('-vm-', '_')
       | replace('-', '_')
       if vultr_label | default('') is match('^[a-z0-9]+-vm-(?!o11y-).+-[0-9]+$') else ''"
-    prefix: ""
-    separator: ""
-  - key: "vultr_label | regex_replace('-vm-clt-.*$', '_clt')
-      if vultr_label | default('') is match('^[a-z0-9]+-vm-clt-') else ''"
     prefix: ""
     separator: ""

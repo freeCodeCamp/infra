@@ -13,14 +13,11 @@
       prd_pxy: [prd-vm-pxy-2]
       prd_soc: [prd-vm-soc-1]
       prd_nws: [prd-vm-nws-1]
-      prd_clt: [prd-vm-clt-eng-0]
-      prd_clt_eng: [prd-vm-clt-eng-0]
       stg_web: [stg-vm-web-1]
       prd_web: [prd-vm-web-1]
       ops_swarm_mgr: [ops-vm-swarm-mgr-1]
       ops_o11y_vultr: [ops-vm-o11y-1]
       vultr_pxy: [prd-vm-pxy-2]
-      vultr_clt: [prd-vm-clt-eng-0]
   tasks:
     - name: Assert each group holds exactly its expected hosts
       ansible.builtin.assert:
@@ -44,18 +41,15 @@
           - hostvars['tst-vm-mgr-1'].k3s_vpc_cidr is not defined
         fail_msg: The o11y K3s settings are wrong or reach other hosts
 
-    - name: Assert the Vultr proxy and client settings reach only Vultr hosts
+    - name: Assert the Vultr proxy settings reach only Vultr proxies
       ansible.builtin.assert:
         that:
           - hostvars['prd-vm-pxy-2'].pxy_tier == 'prd'
           - hostvars['prd-vm-pxy-2'].nginx_org_series == '1.30'
           - hostvars['prd-vm-pxy-2'].node_exporter_systemd_unit_include ==
             '^(cron|docker|fail2ban|fluent-bit|nginx|node_exporter|ssh|tailscaled)[.]service'
-          - hostvars['prd-vm-clt-eng-0'].node_exporter_systemd_unit_include ==
-            '^(cron|docker|fail2ban|fluent-bit|node_exporter|pm2-freecodecamp|ssh|tailscaled)[.]service'
-          - hostvars['prd-vm-clt-eng-0'].pm2_app_ports == [50505, 52525]
           - hostvars['tst-vm-pxy-1'].pxy_tier is not defined
-        fail_msg: The Vultr proxy or client settings are wrong or reach other hosts
+        fail_msg: The Vultr proxy settings are wrong or reach other hosts
 
     - name: Assert hosts outside the naming rule get no new group
       ansible.builtin.assert:

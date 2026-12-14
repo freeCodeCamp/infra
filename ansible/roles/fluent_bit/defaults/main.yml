@@ -26,5 +26,3 @@ fluent_bit_metrics_interval: 60s
 fluent_bit_limit_metrics: 256M
 fluent_bit_provider: vultr
 fluent_bit_region: ewr
-fluent_bit_metrics_role: "{{ 'clt' if fluent_bit_role.startswith('clt-') else fluent_bit_role }}"
-fluent_bit_metrics_language: "{{ fluent_bit_role | regex_replace('^clt-', '') if fluent_bit_role.startswith('clt-') else '' }}"

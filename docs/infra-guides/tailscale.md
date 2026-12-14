@@ -2,7 +2,7 @@
 
 Tailscale devices that the repository defines in a file. Hosts also join the tailnet through `ansible/play-tailscale--1a-up.yml`. The admin console lists every device.
 
-On Vultr, only the 3 o11y VMs, the Swarm manager and the client VMs join. Other Vultr VMs use public SSH (key-only).
+On Vultr, only the 3 o11y VMs and the Swarm manager join. Other Vultr VMs use public SSH (key-only).
 
 ## Architecture
 

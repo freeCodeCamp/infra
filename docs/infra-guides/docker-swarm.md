@@ -61,7 +61,7 @@ The client stack reads these variables:
 | `CLIENT_BUCKET`                                                                | `stg-client-releases` or `prd-client-releases`                                                                                 |
 | `CLIENT_R2_ENDPOINT`, `CLIENT_R2_ACCESS_KEY_ID`, `CLIENT_R2_SECRET_ACCESS_KEY` | The read token of the bucket                                                                                                   |
 
-A client task pulls its release from R2 when it starts. The health check start period is 300 s: 12 times the English pull on a staging client VM (16 s), for 12 pulls on one node, and not less than 300 s. The updates are stop-first with parallelism 1, because each node holds 1 task on a host port. 2 of 3 tasks serve during each step.
+A client task pulls its release from R2 when it starts. The health check start period is 300 s: 12 times the English pull on a staging host (16 s), for 12 pulls on one node, and not less than 300 s. The updates are stop-first with parallelism 1, because each node holds 1 task on a host port. 2 of 3 tasks serve during each step.
 
 Each line of a client task log has the field `attrs.CLIENT_LANG`, the language code. In VictoriaLogs, find the logs of one language with `role:web attrs.CLIENT_LANG:kor`. The deploy reads the stack file from the manager's `~/infra` checkout, and nothing updates that checkout on its own. After a merge, pull it on the manager with `git -C ~/infra pull --ff-only`. A task gets the field at the first deploy after the pull.
 

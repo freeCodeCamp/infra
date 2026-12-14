@@ -21,18 +21,18 @@
       - {name: jms-ukr, role: nws, ports: [4008]}
       - {name: socrates, role: soc, ports: [4010, 4011], least_conn: true}
       - {name: api, role: api, ports: [2345, 2346], least_conn: true}
-      - {name: client-eng, role: clt-eng, ports: [50505, 52525], least_conn: true}
-      - {name: client-chn, role: clt-chn, ports: [50505, 52525], least_conn: true}
-      - {name: client-cnt, role: clt-cnt, ports: [50505, 52525], least_conn: true}
-      - {name: client-esp, role: clt-esp, ports: [50505, 52525], least_conn: true}
-      - {name: client-ger, role: clt-ger, ports: [50505, 52525], least_conn: true}
-      - {name: client-ita, role: clt-ita, ports: [50505, 52525], least_conn: true}
-      - {name: client-jpn, role: clt-jpn, ports: [50505, 52525], least_conn: true}
-      - {name: client-por, role: clt-por, ports: [50505, 52525], least_conn: true}
-      - {name: client-ukr, role: clt-ukr, ports: [50505, 52525], least_conn: true}
-      - {name: client-swa, role: clt-swa, ports: [50505, 52525], least_conn: true}
-      - {name: client-kor, role: clt-kor, ports: [50505, 52525], least_conn: true}
-      - {name: client-ara, role: clt-ara, ports: [50505, 52525], least_conn: true}
+      - {name: client-eng, role: web, ports: [5001], least_conn: true}
+      - {name: client-chn, role: web, ports: [5002], least_conn: true}
+      - {name: client-cnt, role: web, ports: [5003], least_conn: true}
+      - {name: client-esp, role: web, ports: [5004], least_conn: true}
+      - {name: client-ger, role: web, ports: [5005], least_conn: true}
+      - {name: client-ita, role: web, ports: [5006], least_conn: true}
+      - {name: client-jpn, role: web, ports: [5007], least_conn: true}
+      - {name: client-por, role: web, ports: [5008], least_conn: true}
+      - {name: client-ukr, role: web, ports: [5009], least_conn: true}
+      - {name: client-swa, role: web, ports: [5010], least_conn: true}
+      - {name: client-kor, role: web, ports: [5011], least_conn: true}
+      - {name: client-ara, role: web, ports: [5012], least_conn: true}
     maps_upstreams_path: "{{ test_dir }}/upstreams.yaml"
   tasks:
     - name: Make an empty output directory
@@ -51,7 +51,6 @@
         index_var: index
       vars:
         maps_env: stg
-        vultr_maps_web_langs: []
 
     - name: Refuse a host with no VPC address
       ansible.builtin.include_tasks: vultr-maps-refused.yml
@@ -59,7 +58,6 @@
         maps_write: upstreams
         maps_env: stg
         maps_upstreams_path: "{{ test_dir }}/refused-upstreams.yaml"
-        vultr_maps_web_langs: []
         test_expect: "{{ test_absent }}"
 
     - name: Add the host that was left out
@@ -72,7 +70,6 @@
       vars:
         maps_write: everything
         maps_env: stg
-        vultr_maps_web_langs: []
         test_expect: maps_write
 
     - name: Refuse an unknown environment
@@ -80,7 +77,6 @@
       vars:
         maps_write: upstreams
         maps_env: tst
-        vultr_maps_web_langs: []
         test_expect: maps_env
 
     - name: Refuse an upstream map for the manager
@@ -89,7 +85,6 @@
         maps_write: upstreams
         maps_env: ops
         maps_upstreams_path: "{{ test_dir }}/refused-upstreams.yaml"
-        vultr_maps_web_langs: []
         test_expect: maps_env
 
     - name: Render the upstream map
@@ -97,13 +92,10 @@
       vars:
         maps_write: upstreams
         maps_env: stg
-        vultr_maps_web_langs: []
 
     - name: Read the upstream map
       ansible.builtin.set_fact:
         test_upstreams: "{{ (lookup('ansible.builtin.file', maps_upstreams_path) | from_yaml).nginx_upstreams }}"
-      vars:
-        maps_env: stg
 
     - name: Assert the upstream map holds only the expected blocks
       ansible.builtin.assert:
@@ -126,78 +118,9 @@
       loop_control:
         label: "{{ item.name }}"
 
-    - name: Add the web nodes with fake VPC addresses
-      ansible.builtin.add_host:
-        name: "stg-vm-web-{{ item }}"
-        maps_vpc_ip: "198.51.100.{{ 210 + item }}"
-      loop: [1, 2, 3]
-
-    - name: Refuse a web language with no client
-      ansible.builtin.include_tasks: vultr-maps-refused.yml
-      vars:
-        maps_write: upstreams
-        maps_env: stg
-        maps_upstreams_path: "{{ test_dir }}/refused-upstreams.yaml"
-        vultr_maps_web_ports:
-          xyz: 5099
-          eng: 5001
-        vultr_maps_web_langs: [xyz]
-        test_expect: "No client or web port for ['xyz']"
-
-    - name: Refuse a client language with no web port
-      ansible.builtin.include_tasks: vultr-maps-refused.yml
-      vars:
-        maps_write: upstreams
-        maps_env: stg
-        maps_upstreams_path: "{{ test_dir }}/refused-upstreams.yaml"
-        vultr_maps_web_ports:
-          eng: 5001
-        vultr_maps_web_langs: [swa]
-        test_expect: "No client or web port for ['swa']"
-
-    - name: Render the upstream map with swa on the web nodes
-      ansible.builtin.include_tasks: ../tasks/vultr-maps.yml
-      vars:
-        maps_write: upstreams
-        maps_env: stg
-        vultr_maps_web_langs: [swa]
-
-    - name: Assert swa points at the 3 web nodes on its port and eng stays on its VMs
+    - name: Assert each client block names the 3 web nodes
       ansible.builtin.assert:
         that:
-          - (test_web | selectattr('name', 'eq', 'client-swa') | first).servers == ['198.51.100.211:5010', '198.51.100.212:5010', '198.51.100.213:5010']
-          - (test_web | selectattr('name', 'eq', 'client-eng') | first).servers | select('match', '.*:50505$') | list | length == 2
-          - "'stg-vm-clt-swa-0' not in vultr_maps_names"
-          - "'stg-vm-clt-eng-0' in vultr_maps_names"
-      vars:
-        maps_env: stg
-        vultr_maps_web_langs: [swa]
-        test_web: "{{ (lookup('ansible.builtin.file', maps_upstreams_path) | from_yaml).nginx_upstreams }}"
-
-    - name: Render the upstream map with every language on the web nodes
-      ansible.builtin.include_tasks: ../tasks/vultr-maps.yml
-      vars:
-        maps_write: upstreams
-        maps_env: stg
-        vultr_maps_web_langs: "{{ vultr_maps_client_langs }}"
-
-    - name: Assert no client VM is named when every language is on the web nodes
-      ansible.builtin.assert:
-        that:
-          - vultr_maps_names | select('match', '^stg-vm-clt-') | list | length == 0
+          - (test_upstreams | selectattr('name', 'eq', 'client-' ~ item) | first).servers | length == 3
         quiet: true
-      vars:
-        maps_env: stg
-        vultr_maps_web_langs: "{{ vultr_maps_client_langs }}"
-
-    - name: Assert each client block names the 3 web nodes on its language's port
-      ansible.builtin.assert:
-        that:
-          - got.servers == ['198.51.100.211', '198.51.100.212', '198.51.100.213'] | map('regex_replace', '$', ':' ~ vultr_maps_web_ports[item]) | list
-        fail_msg: "client-{{ item }}: {{ got.servers }}"
-        quiet: true
-      vars:
-        maps_env: stg
-        vultr_maps_web_langs: "{{ vultr_maps_client_langs }}"
-        got: "{{ (lookup('ansible.builtin.file', maps_upstreams_path) | from_yaml).nginx_upstreams | selectattr('name', 'eq', 'client-' ~ item) | first }}"
-      loop: "{{ vultr_maps_client_langs }}"
+      loop: "{{ vultr_maps_web_ports.keys() | list }}"

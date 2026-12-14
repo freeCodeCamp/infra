@@ -15,26 +15,22 @@
         test_vpc_ip: "{{ item.vpc_ip }}"
         test_push: "{{ item.push }}"
         test_role: "{{ item.role }}"
-        test_language: "{{ item.language }}"
         test_token: "{{ item.token }}"
       loop:
-        - name: prd-vm-clt-eng-0
+        - name: prd-vm-web-1
           vpc_ip: 198.51.100.10
           push: true
-          role: clt
-          language: eng
+          role: web
           token: "not-a-secret#fixture: token"
         - name: stg-vm-pxy-1
           vpc_ip: 198.51.100.11
           push: true
           role: pxy
-          language: ""
           token: "not-a-secret#fixture: other"
         - name: ops-vm-o11y-1
           vpc_ip: 203.0.113.5
           push: false
           role: o11y
-          language: ""
           token: "not-a-secret#fixture: token"
 
 - name: Test the Fluent Bit config
@@ -82,8 +78,7 @@
         test_log_outputs: "{{ test_pipeline.outputs | selectattr('name', 'eq', 'http') | list }}"
         test_labels: >-
           {{ ['instance ' ~ inventory_hostname, 'env ' ~ inventory_hostname.split('-') | first,
-              'role ' ~ test_role, 'provider vultr', 'region ewr']
-             + (['language ' ~ test_language] if test_language else []) }}
+              'role ' ~ test_role, 'provider vultr', 'region ewr'] }}
 
     - name: Check that log records never reach a metrics output, and metrics never reach the log filter
       ansible.builtin.assert:

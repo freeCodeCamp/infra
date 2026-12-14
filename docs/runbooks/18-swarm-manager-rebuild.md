@@ -11,7 +11,7 @@ Run every command from the repo root unless the step says otherwise.
 ## Preconditions
 
 - Your shell is on the tailnet, and direnv loads `terraform/ops-swarm-vultr/.envrc` and `ansible/.envrc`.
-- The workers are in the groups `stg_api`, `stg_soc`, `stg_nws`, `stg_web`, `prd_api`, `prd_soc`, `prd_nws` and `prd_web`. The proxy and client VMs are not Swarm nodes.
+- The workers are in the groups `stg_api`, `stg_soc`, `stg_nws`, `stg_web`, `prd_api`, `prd_soc`, `prd_nws` and `prd_web`. The proxy VMs are not Swarm nodes.
 
 ## 1. Find the image
 

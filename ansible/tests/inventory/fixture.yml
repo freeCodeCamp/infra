@@ -18,8 +18,6 @@ provider_vultr:
       vultr_label: prd-vm-soc-1
     prd-vm-nws-1:
       vultr_label: prd-vm-nws-1
-    prd-vm-clt-eng-0:
-      vultr_label: prd-vm-clt-eng-0
     stg-vm-web-1:
       vultr_label: stg-vm-web-1
     prd-vm-web-1:

@@ -117,9 +117,8 @@ pipeline:
 {% endfor %}
 {% if fluent_bit_push_metrics | bool %}
 {% set labels = ['instance ' ~ inventory_hostname, 'env ' ~ fluent_bit_env,
-                 'role ' ~ fluent_bit_metrics_role, 'provider ' ~ fluent_bit_provider,
-                 'region ' ~ fluent_bit_region]
-   + (['language ' ~ fluent_bit_metrics_language] if fluent_bit_metrics_language else []) %}
+                 'role ' ~ fluent_bit_role, 'provider ' ~ fluent_bit_provider,
+                 'region ' ~ fluent_bit_region] %}
 {% for out in [{'match': 'metrics.node', 'job': 'node'}, {'match': 'metrics.fluentbit', 'job': 'fluent-bit'}] %}
 
     - name: prometheus_remote_write
