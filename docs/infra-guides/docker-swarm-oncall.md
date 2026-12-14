@@ -86,7 +86,7 @@ A Docker secret cannot change. To change a value, see [Rotate a Chat Webhook](#r
 
 ### Swarm Config Names
 
-Swarm configs are immutable. When you change `run_gantry.sh`, `hooks-relay.json`, a file in `scripts/` or `.github/actions/notify-chat/chat.sh` (the config `scripts_chat`), increase the version suffix of its `name:` in `stack-oncall.yml` (for example `oncall_scripts_lib_v1` → `oncall_scripts_lib_v2`). If you do not, `docker stack deploy` fails. `hooks_json` has no versioned `name:`, so before you change `hooks.json`, add one to `hooks_json` in `stack-oncall.yml`.
+Swarm configs are immutable. When you change `run_gantry.sh`, `hooks-relay.json`, a file in `scripts/` or `.github/actions/notify-chat/chat.sh` (the config `scripts_chat`), increase the version suffix of its `name:` in `stack-oncall.yml` (for example `oncall_scripts_lib_v1` → `oncall_scripts_lib_v2`). If you do not, `docker stack deploy` fails. The config `hooks_json` is named `oncall_hooks_json_v1`. When you change `hooks.json`, increase its suffix.
 
 ### Dispatchers
 
@@ -131,7 +131,7 @@ The workflow does not wait for `exam-platform` releases. That repo is private, a
 - Each run logs `swarm-check-next: checked <n> services`. See [Querying Logs](#querying-logs).
 - Quiet hours: Wed/Sat 00:00–06:00 UTC. Housekeeping restarts nodes in this window, and its [Swarm checks](ansible.md#housekeeping-workflow) report on the run.
 
-`ansible/play-swarm--verify.yml` and the housekeeping Swarm checks use `scripts/swarm-check.sh`. It finds each service below its target, also while its update is in progress.
+`ansible/tasks/verify-swarm-services.yml` runs `scripts/swarm-check.sh`. `ansible/play-swarm--verify.yml` and the housekeeping Swarm checks use this task file. It finds each service below its target, also while its update is in progress.
 
 `svc-watchdog-vxlan` runs on each node at minutes 5 and 35, on the host network. It posts when the node has a [stray overlay device](docker-swarm.md#stray-overlay-device) on two reads, 5 seconds apart. A stray device on `ingress` does not reduce the task count, so `svc-watchdog-swarm` does not find it.
 
@@ -182,7 +182,6 @@ All services log to the local Docker `json-file` driver, rotated per node:
 
 - **Rotation**: `max-size=10m`, `max-file=3`, `compress=true`
 - **Scope**: logs stay on the node running the task; inspect with `docker service logs oncall_<svc>`. Fluent Bit also sends the container logs of the manager to VictoriaLogs; see [Querying Logs](#querying-logs).
-- **History**: previously shipped to Loki on the old DOKS o11y cluster (tenant `fCC-o11y-oncall-v20250113-0001`), decommissioned 2026-07-14
 
 ## Deployment
 

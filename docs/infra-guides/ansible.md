@@ -1,10 +1,10 @@
 # Ansible Plays
 
-The plays in `ansible/` and the commands that replace the `justfile` (removed 2026-10-14).
+This guide covers the plays in `ansible/` and the common commands of this repository.
 
 ## Before You Start
 
-Run the play commands from `ansible/`. Run the former `just` recipes from the repository root. direnv loads the Vultr token and puts `ansible/.venv/bin` on `PATH`, so `ansible-*` commands need no `uv run`.
+Run the play commands from `ansible/`. Run the [repository commands](#repository-commands) from the repository root. direnv loads the Vultr token and puts `ansible/.venv/bin` on `PATH`, so `ansible-*` commands need no `uv run`.
 
 ```bash
 cd ansible
@@ -124,7 +124,7 @@ Use `-i inventory/digitalocean.yml` in the subshell with `../../infra-secrets/do
 | `play-vultr--render-maps.yml`           | Read each VPC address. Write the NGINX upstream map (plain, to encrypt). Stops when a host of the fleet has no address.                                                                                                                                                                                              | `maps_env=stg\|prd`, `maps_write=upstreams`                                                                                                                                             |
 | `play-vultr--manager.yml`               | Prepare the Swarm manager for deploys: `age`, the `~/infra` checkout and its `~/docker-swarm-config` link, `~/.docker`, and the `svc:swarm-wh-vultr` Tailscale Service.                                                                                                                                              | `variable_host=ops_swarm_mgr`. Join the tailnet first with `play-tailscale--0-install.yml` and `play-tailscale--1a-up.yml` with `-e variable_tags=tag:added-by-ops,tag:deployment-tgt`. |
 | `play-vultr--o11y-tailnet-services.yml` | Serve each web UI in `o11y_tailnet_services` (`svc:grafana`, `svc:argocd-o11y`) on the o11y nodes as a Tailscale Service, to the live ClusterIP of its Kubernetes Service. Stops when a host serves a Service to another target.                                                                                     | `variable_host=ops_o11y_vultr`                                                                                                                                                          |
-| `play-vultr--nginx.yml`                 | Install and start NGINX on a Vultr proxy. Write the Origin CA files and the upstream blocks.                                                                                                                                                                                                                         | `variable_host=<group>`. Reads `docker/vultr/pxy-origin-tls.yaml.enc` and `docker/vultr/pxy-upstreams-<tier>.yaml.enc`.                                                                 |
+| `play-vultr--nginx.yml`                 | Install and start NGINX on a Vultr proxy. Write the Origin CA files and the upstream blocks.                                                                                                                                                                                                                         | `variable_host=<group>`. Reads `../infra-secrets/docker/vultr/pxy-origin-tls.yaml.enc` and `../infra-secrets/docker/vultr/pxy-upstreams-<tier>.yaml.enc`.                               |
 
 ### Configure a Vultr Environment
 
@@ -210,46 +210,22 @@ The list `o11y_tailnet_services` in `inventory/group_vars/ops_o11y_vultr.yml` na
 
 The play reads the ClusterIP of each Kubernetes Service from the cluster, and uses it as the target. A Service keeps its ClusterIP when Argo CD changes it. If Argo CD creates the Service again, the ClusterIP can change, and the play stops because the node serves the old target. Then run `tailscale serve clear <svc:name>` on each node, and run the play again.
 
-## Removed Plays
-
-| Removed                                                                                                                      | Use instead                                                                                            |
-| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `play-tailscale--1b-up-with-ssh.yml`                                                                                         | `play-tailscale--1a-up.yml -e variable_ssh=true`                                                       |
-| `play-k3s--single-node.yml`                                                                                                  | `play-k3s--servers.yml`                                                                                |
-| `play-k3s--cluster.yml`                                                                                                      | None. `tools_k3s` has no rebuild play.                                                                 |
-| `play-test--1-nginx.yml`                                                                                                     | None.                                                                                                  |
-| `play-test--4-…`, `play-test--5-…`, `play-test--6-…`                                                                         | `tests/play-test--4-…`, `tests/play-test--5-…`, `tests/play-test--6-…` (CI runs them)                  |
-| `play-any--fix-fstab-swap.yml`                                                                                               | None. The fix ran on every host.                                                                       |
-| `play-ghost--0-backup.yml`, `play-oldeworld--ghost-0-initialize.yml`                                                         | None. Ghost is retired.                                                                                |
-| `play-o11y--grafana-cloud-0-linuxvm.yml`, `play-o11y--grafana-cloud-1-docker.yml`                                            | None. Alloy is retired.                                                                                |
-| `play-o11y--grafana-cloud-9-remove.yml`                                                                                      | None. Alloy is retired.                                                                                |
-| `play-o11y--node-exporter-0-install.yml`                                                                                     | `play-vultr--base.yml` installs node_exporter.                                                         |
-| `play-o11y--node-exporter-1-verify.yml`                                                                                      | None. It checks a tailnet bind, and each Vultr host binds its VPC address.                             |
-| `play-o11y--node-exporter-9-remove.yml`                                                                                      | None.                                                                                                  |
-| `play-test--0-docker-swarm.yml`                                                                                              | None.                                                                                                  |
-| `play-k3s--bootstrap.yml`                                                                                                    | `play-k3s--servers.yml`. No cluster runs Cilium.                                                       |
-| `play-oldeworld--nginx-0-initialize.yml` to `play-oldeworld--nginx-4-upgrade.yml`, `play-oldeworld--update-nginx-config.yml` | `play-vultr--nginx.yml` on a Vultr proxy. The Linode proxies are destroyed.                            |
-| `play-oldeworld--clients-list-releases.yml`, `play-oldeworld--clients-restart.yml`, `play-oldeworld--clients-rollback.yml`   | `play-clients--list-releases.yml`, `play-clients--restart.yml`, `play-clients--rollback.yml`           |
-| `play-oldeworld--update-client-config.yml`, `play-oldeworld--nodejs-0-update.yml`, `play-oldeworld--pm2-update.yml`          | `play-clients--update-config.yml`, `play-clients--nodejs-0-update.yml`, `play-clients--pm2-update.yml` |
-
-## Former `just` Recipes
+## Repository Commands
 
 Run these from the repository root.
 
-| Recipe                                    | Command                                                                                                                      |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `just bootstrap <play> <group>`           | `cd ansible && ansible-playbook -i inventory/digitalocean.yml play-<play>.yml -e variable_host=<group>`                      |
-| `just bootstrap-tools`                    | `cd ansible && uv sync --locked && .venv/bin/ansible-galaxy install -r requirements.yml`                                     |
-| `just provision <cmd> <ws>`               | `tofu -chdir=terraform/<ws> <cmd>`. List the workspaces with `find terraform -name .terraform.lock.hcl -exec dirname {} \;`. |
-| `just release ops-backoffice-tools <app>` | [`ops-backoffice-tools.md`](./ops-backoffice-tools.md#deployment-pattern)                                                    |
-| `just configure-kubeconfig <cluster>`     | See [Kubeconfig From an Envelope](#kubeconfig-from-an-envelope).                                                             |
-| `just configure-secret <name>`            | `sops edit --input-type dotenv --output-type dotenv ../infra-secrets/<name>/.env.enc`                                        |
-| `just configure-policy <cluster>`         | No replacement. No cluster has a `cluster/policy` folder.                                                                    |
-| `just inspect-secret <name>`              | [Runbook 04](../runbooks/04-secrets-decrypt.md)                                                                              |
-| `just verify-app <cluster> <app>`         | `kubectl --kubeconfig k3s/<cluster>/.kubeconfig.yaml -n <app> get deploy,sts,pods,svc,secrets -o wide`                       |
-| `just inspect-crds <cluster> <filter>`    | `kubectl --kubeconfig k3s/<cluster>/.kubeconfig.yaml get crd \| grep -i <filter>`                                            |
-| `just verify-manifests`                   | The `kubeconform` command in `.github/workflows/k8s--validate.yml`                                                           |
-| `just verify-secrets`                     | No replacement. Decrypt one envelope with runbook 04 to test the key.                                                        |
+| Task                              | Command                                                                                                                      |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Run a play on a DigitalOcean host | `cd ansible && ansible-playbook -i inventory/digitalocean.yml play-<play>.yml -e variable_host=<group>`                      |
+| Install the Ansible tools         | `cd ansible && uv sync --locked && .venv/bin/ansible-galaxy install -r requirements.yml`                                     |
+| Run OpenTofu                      | `tofu -chdir=terraform/<ws> <cmd>`. List the workspaces with `find terraform -name .terraform.lock.hcl -exec dirname {} \;`. |
+| Release an ops-backoffice app     | [`ops-backoffice-tools.md`](./ops-backoffice-tools.md#deployment-pattern)                                                    |
+| Write a kubeconfig                | See [Kubeconfig From an Envelope](#kubeconfig-from-an-envelope).                                                             |
+| Edit an envelope                  | `sops edit --input-type dotenv --output-type dotenv ../infra-secrets/<name>/.env.enc`                                        |
+| Read an envelope                  | [Runbook 04](../runbooks/04-secrets-decrypt.md)                                                                              |
+| Check an app                      | `kubectl --kubeconfig k3s/<cluster>/.kubeconfig.yaml -n <app> get deploy,sts,pods,svc,secrets -o wide`                       |
+| Find a CRD                        | `kubectl --kubeconfig k3s/<cluster>/.kubeconfig.yaml get crd \| grep -i <filter>`                                            |
+| Validate the manifests            | The `kubeconform` command in `.github/workflows/k8s--validate.yml`                                                           |
 
 ## Kubeconfig From an Envelope
 

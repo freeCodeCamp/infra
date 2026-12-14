@@ -87,7 +87,7 @@ Platform-wide envelopes are `<scope>/.env.enc`. Cluster-local envelopes are `k3s
 
 ¹ In the private repo `freeCodeCamp/terraform-cloudflare`.
 
-`terraform/vultr-base` and the Ansible plays read `TF_VAR_vpc_cidr` from `vultr/.env.enc`. The variable has no default, so `tofu plan` asks for it when the envelope lacks it. A play that needs it stops with `TF_VAR_vpc_cidr is not set`.
+`vultr/.env.enc` gives `TF_VAR_vpc_cidr` to `terraform/vultr-base`. The variable has no default, so `tofu plan` asks for it when the envelope lacks it. For the plays, see [Private Network Input](../infra-guides/ansible.md#private-network-input).
 
 For the full list, run `find ../infra-secrets -name '*.enc'`.
 
