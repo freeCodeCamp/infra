@@ -4,7 +4,7 @@ Docker Swarm stack configuration for housekeeping and automated maintenance serv
 
 ## Overview
 
-The Oncall stack provides automated maintenance and monitoring services including task scheduling, service updates, and system cleanup.
+The Oncall stack provides automated maintenance and monitoring services including task scheduling and service updates.
 
 ## Components
 
@@ -12,7 +12,6 @@ The Oncall stack provides automated maintenance and monitoring services includin
 | ----------------------------- | ---------------------------------------------------------------- |
 | **svc-cronjob**               | Swarm cronjob scheduler (manages scheduled tasks)                |
 | **svc-update**                | Gantry service updater (auto-updates tagged services)            |
-| **svc-cleanup**               | Docker system cleanup (prunes old images/containers weekly)      |
 | **svc-webhook**               | Webhook receiver (triggers instant Gantry updates via HTTP)      |
 | **svc-chat-relay**            | Posts Gantry notices to Google Chat as one standard card         |
 | **svc-dispatch-news-eng**     | Starts the news `deploy-eng.yml` workflow every 3 hours          |
@@ -27,7 +26,6 @@ The Oncall stack provides automated maintenance and monitoring services includin
 ```
 Cronjob Scheduler → Scheduled Tasks
 Service Updater → Auto-update tagged services
-Cleanup Job → Weekly prune on all nodes
 Webhook Receiver → On-demand Gantry updates (via GHA)
 Dispatchers → GitHub workflow_dispatch (news deploys, housekeeping, DOCR garbage collection)
 Watchdog → news RSS lastBuildDate → Google Chat when stale
@@ -238,13 +236,15 @@ All services log to the local Docker `json-file` driver, rotated per node:
    docker --context vultr service ls --filter name=oncall_
    ```
 
-7. Check the scheduler. Each scheduled service has an `Add cronjob` line: `svc-cleanup`, `svc-dispatch-docr-gc`, `svc-dispatch-housekeeping`, `svc-dispatch-news-eng`, `svc-update`, `svc-watchdog-news`, `svc-watchdog-swarm` and `svc-watchdog-vxlan`:
+7. Check the scheduler. Each scheduled service has an `Add cronjob` line: `svc-dispatch-docr-gc`, `svc-dispatch-housekeeping`, `svc-dispatch-news-eng`, `svc-update`, `svc-watchdog-news`, `svc-watchdog-swarm` and `svc-watchdog-vxlan`:
 
    ```bash
    docker --context vultr service logs --raw oncall_svc-cronjob
    ```
 
-`svc-watchdog-vxlan` and `svc-cleanup` are global and each runs once at deploy, on each node. They do not retry, so a rejected task waits for its next scheduled run.
+`svc-watchdog-vxlan` is global and runs once at deploy, on each node. It does not retry, so a rejected task waits for its next scheduled run.
+
+Do not add a scheduled image prune to this stack. With the containerd image store, a prune breaks the image pulls that run at the same time ([moby#53321](https://github.com/moby/moby/issues/53321)). Gantry removes the old images of the services it updates with `docker image rm`.
 
 If the manager reports a permission error on `/home/freecodecamp/.docker`, run this on the manager (`ssh freecodecamp@ops-vm-swarm-mgr-1`):
 
@@ -369,7 +369,6 @@ docker service logs --since 3h oncall_svc-dispatch-news-eng
 docker service logs --since 96h oncall_svc-dispatch-housekeeping
 docker service logs --since 96h oncall_svc-dispatch-docr-gc
 docker service logs --since 2h oncall_svc-watchdog-news
-docker service logs --since 168h oncall_svc-cleanup
 docker service logs --since 2h oncall_svc-watchdog-swarm
 ```
 
@@ -383,5 +382,4 @@ _time:24h host:ops-vm-swarm-mgr-1 "swarm-check-next: checked"
 
 - Docker credentials must be kept current at `~/.docker/config.json`
 - Update service runs on manager node (placement constraint enforced)
-- Cleanup runs weekly on Monday at 03:30 UTC on all nodes
 - Read the service logs to make sure that the scheduled tasks run

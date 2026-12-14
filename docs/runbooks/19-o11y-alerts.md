@@ -181,7 +181,7 @@ An NGINX VM does not send metrics, or `nginx.service` is not active, for about 4
 
 ## DiskSpaceLow
 
-The root file system of a host is more than 85% full for 15 minutes.
+The root file system of a host is more than 80% full for 15 minutes.
 
 1. Find the large directories:
 
@@ -189,13 +189,21 @@ The root file system of a host is more than 85% full for 15 minutes.
    ssh freecodecamp@<instance> 'sudo du -xh --max-depth=2 / 2>/dev/null | sort -h | tail -15'
    ```
 
-1. If the host runs Docker, remove the unused images:
+1. If the host runs Docker, list its images:
 
    ```sh
-   ssh freecodecamp@<instance> sudo docker image prune -a -f
+   ssh freecodecamp@<instance> "sudo docker image ls --format '{{.ID}} {{.CreatedSince}} {{.Size}} {{.Repository}}:{{.Tag}}'"
    ```
 
-1. If the disk stays above 85%, resize the disk of the VM.
+   Do not run `docker image prune` or `docker system prune`. With the containerd image store, a prune breaks the image pulls that run at the same time ([moby#53321](https://github.com/moby/moby/issues/53321)).
+
+1. Remove each old image by its ID. An old build can keep the same tag, such as `latest`, so use the ID, not the tag. Docker refuses to remove an image that a container uses:
+
+   ```sh
+   ssh freecodecamp@<instance> sudo docker image rm <id>
+   ```
+
+1. If the disk stays above 80%, resize the disk of the VM.
 
 ## MemoryHigh
 

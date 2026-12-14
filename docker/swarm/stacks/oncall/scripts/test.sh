@@ -599,7 +599,7 @@ run_watchdog_vxlan() {
 
 HEALTHY='stg-socrates_svc-socrates-bravo|replicated|3/3 (max 1 per node)
 stg-socrates_svc-redis|global|3/3
-oncall_svc-cleanup|global|0/0'
+oncall_svc-watchdog-vxlan|global|0/0'
 
 run_swarm_check "" FAKE_SERVICES="$HEALTHY"
 check "healthy swarm exits 0" "$status" 0
