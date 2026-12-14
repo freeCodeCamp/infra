@@ -332,7 +332,7 @@ An o11y container restarted more than 2 times in 30 minutes. The `reason` label 
   kubectl --kubeconfig k3s/ops-o11y-vultr/.kubeconfig.yaml -n o11y logs <pod> -c <container> --previous --tail=50
   ```
 
-  On 2026-11-14, `vmalert`, `vmagent` and `vmauth` stopped with `Error` after a kernel update, because containers could not signal themselves. `ansible/tasks/k3s-apparmor-sysctl.yml` fixes this. Make sure that the AppArmor sysctl is `0` on each node. The 3 Alertmanager pods run on different nodes, so read it in each:
+  If `vmalert`, `vmagent` or `vmauth` stop with `Error`, the containers may not be able to signal themselves. `ansible/tasks/k3s-apparmor-sysctl.yml` sets the AppArmor sysctl that prevents this. Make sure that the AppArmor sysctl is `0` on each node. The 3 Alertmanager pods run on different nodes, so read it in each:
 
   ```sh
   for p in vmalertmanager-vm-0 vmalertmanager-vm-1 vmalertmanager-vm-2; do
