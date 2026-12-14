@@ -219,29 +219,6 @@ services:
         constraints:
           - "node.role == manager"
 
-  # Runs as a backup to Gantry's automatic cleanup
-  svc-cleanup:
-    image: docker:29.10.1
-    command:
-      - "docker"
-      - "system"
-      - "prune"
-      - "-f"
-      - "--filter"
-      - "until=168h"
-    volumes:
-      - "/var/run/docker.sock:/var/run/docker.sock"
-    <<: *logging-config
-    deploy:
-      mode: global
-      labels:
-        - "swarm.cronjob.enable=true"
-        # Fire every Monday at 03:30 UTC
-        - "swarm.cronjob.schedule=0 30 3 * * 1"
-        - "swarm.cronjob.skip-running=false"
-      restart_policy:
-        condition: none
-
   svc-chat-relay:
     image: lwlook/webhook@sha256:93f708c6c0d6469b4a0f7f654d5f25054e54dccba1cf316a1d7e48e2be736c9a
     command:
