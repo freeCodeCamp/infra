@@ -17,11 +17,10 @@
 
 - name: Check every listed upstream block exists on the host
   ansible.builtin.assert:
-    that: (nginx_upstreams_on_host.content | b64decode) is regex('^upstream ' ~ (item.name | regex_escape) ~ ' \{', multiline=true)
-    fail_msg: "upstream {{ item.name }} is not in {{ nginx_upstreams_path }} on {{ inventory_hostname }}"
-  loop: "{{ nginx_upstreams_to_render }}"
-  loop_control:
-    label: "{{ item.name }}"
+    that: (nginx_upstreams_on_host.content | b64decode) is regex('^upstream ' ~ (item | regex_escape) ~ ' \{', multiline=true)
+    fail_msg: "upstream {{ item }} is not in {{ nginx_upstreams_path }} on {{ inventory_hostname }}"
+    quiet: true
+  loop: "{{ nginx_upstreams_to_render | map(attribute='name') | list }}"
 
 - name: Write the listed upstream blocks
   ansible.builtin.replace:
