@@ -120,7 +120,7 @@ Internet → Cloudflare → DO LB → Traefik (NodePort) → Gateway API → App
 
 | App      | Replicas | Storage     | Database           |
 | -------- | -------- | ----------- | ------------------ |
-| Appsmith | 1        | 10Gi        | Embedded           |
+| Appsmith | 1        | 10Gi        | MongoDB Atlas      |
 | Outline  | 1        | 10Gi + 10Gi | PostgreSQL sidecar |
 
 ---
