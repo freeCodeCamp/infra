@@ -38,7 +38,7 @@ spec:
         - alert: DiskSpaceLow
           expr: |
             1 - node_filesystem_avail_bytes{job=~"node|o11y/node-exporter",mountpoint="/"}
-            / node_filesystem_size_bytes{job=~"node|o11y/node-exporter",mountpoint="/"} > 0.85
+            / node_filesystem_size_bytes{job=~"node|o11y/node-exporter",mountpoint="/"} > 0.8
           for: 15m
           labels:
             severity: warning
