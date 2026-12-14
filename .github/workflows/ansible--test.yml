@@ -127,3 +127,9 @@ jobs:
         run: |
           source .venv/bin/activate
           ansible-playbook --check tests/play-test--15-docker-image-select.yml
+
+      - name: Unit Test the Docker Image Cleanup
+        run: |
+          source .venv/bin/activate
+          ansible-playbook tests/play-test--16-docker-image-cleanup.yml
+          ansible-playbook --check tests/play-test--16-docker-image-cleanup.yml
