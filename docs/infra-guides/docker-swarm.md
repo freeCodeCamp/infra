@@ -47,7 +47,7 @@ ssh freecodecamp@ops-vm-swarm-mgr-1 docker node inspect --format '{{json .Spec.L
 
 - [oncall](docker-swarm-oncall.md#deployment), [News](docker-swarm-news.md) and [Socrates](docker-swarm-socrates.md#deployment): from the CLI.
 - [API](docker-swarm-api.md): from the `deploy-api.yml` workflow in `freeCodeCamp/freeCodeCamp`.
-- Clients: each language deploys `docker/swarm/stacks/client/stack-client.yml` as the stack `<env>-client-<lang>`, with 1 task on each `web` node. Each language job of the `deploy-client.yml` workflow in `freeCodeCamp/freeCodeCamp` deploys its stack in the same run as the VM upload. In the housekeeping window (Wed and Sat, 00:00-06:00 UTC), the job stops before the stack deploy; run the workflow again after 06:00 UTC.
+- Clients: each language deploys `docker/swarm/stacks/client/stack-client.yml` as the stack `<env>-client-<lang>`, with 1 task on each `web` node. Each language job of the `deploy-client.yml` workflow in `freeCodeCamp/freeCodeCamp` uploads the release to R2, then deploys its stack. In the housekeeping window (Wed and Sat, 00:00-06:00 UTC), the job stops before the stack deploy; run the workflow again after 06:00 UTC.
 
 The client stack reads these variables:
 
@@ -137,6 +137,39 @@ Do not use **Roll** on the old token. Roll stops the old token at once, before t
    ```shell
    cf user tokens delete <old token id>
    ```
+
+### Roll Back a Client Release
+
+A failed update rolls back on its own (`FailureAction: rollback`). To roll back a release that deployed but is wrong, use the previous spec of the service. The previous spec holds the release, its sha256 and the image of the last deploy. The registry cleanup keeps the last 3 tags of `learn-client`. R2 deletes a release after 60 days (bucket lifecycle rule `Delete releases after 60 days`).
+
+Do these steps for each language that you must restore.
+
+1. Show the release that the language serves now:
+
+   ```shell
+   ssh freecodecamp@ops-vm-swarm-mgr-1 "docker service inspect --format '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' <env>-client-<lang>_web | grep CLIENT_RELEASE="
+   ```
+
+2. Show the release of the previous spec. If the command shows no line, the service has no previous spec. Then stop, and deploy again from the deploy branch.
+
+   ```shell
+   ssh freecodecamp@ops-vm-swarm-mgr-1 "docker service inspect --format '{{if .PreviousSpec}}{{range .PreviousSpec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}{{end}}' <env>-client-<lang>_web | grep CLIENT_RELEASE="
+   ```
+
+3. Roll back the service:
+
+   ```shell
+   ssh freecodecamp@ops-vm-swarm-mgr-1 docker service rollback <env>-client-<lang>_web
+   ```
+
+4. Do step 1 again. `CLIENT_RELEASE` must show the release of step 2.
+5. Make sure that 3 tasks run:
+
+   ```shell
+   ssh freecodecamp@ops-vm-swarm-mgr-1 docker service ps --filter desired-state=running <env>-client-<lang>_web
+   ```
+
+Do not run the rollback twice. A second rollback swaps the specs again and restores the bad release. The rollback goes back one deploy only. A service has no previous spec if it had no update since it was created, or if an automatic rollback ran. To go back more than one deploy, revert the change on the deploy branch and run `deploy-client.yml` again.
 
 ## Stray Overlay Device
 
