@@ -1,0 +1,32 @@
+---
+- name: Parse the image lines
+  ansible.builtin.set_fact:
+    docker_image_rows: |-
+      {%- set rows = [] -%}
+      {%- for line in docker_image_lines | select -%}
+      {%- set part = line.split('|') -%}
+      {%- set _ = rows.append({'id': part[0], 'repo': part[1], 'created': part[2][:19]}) -%}
+      {%- endfor -%}
+      {{ rows }}
+
+- name: Keep the newest distinct images of each repository
+  ansible.builtin.set_fact:
+    docker_images_kept: |-
+      {%- set kept = [] -%}
+      {%- for repo in docker_image_rows | map(attribute='repo') | unique | reject('equalto', '<none>') -%}
+      {%- set ranked = docker_image_rows | selectattr('repo', 'equalto', repo) | sort(attribute='created', reverse=true) | unique(attribute='id') | list -%}
+      {%- for row in ranked[: docker_image_cleanup_keep | int] -%}
+      {%- set _ = kept.append(row.id) -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {{ kept }}
+
+- name: Select the old images that nothing keeps
+  ansible.builtin.set_fact:
+    docker_images_to_remove: |-
+      {{ docker_image_rows
+         | rejectattr('created', 'ge', docker_image_cutoff)
+         | map(attribute='id')
+         | difference(docker_images_in_use | select | list)
+         | difference(docker_images_kept)
+         | unique | list }}

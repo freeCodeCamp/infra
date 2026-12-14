@@ -122,3 +122,8 @@ jobs:
         run: |
           source .venv/bin/activate
           ansible-playbook --check tests/play-test--14-reboot-swarm-wait.yml
+
+      - name: Unit Test the Docker Image Selection
+        run: |
+          source .venv/bin/activate
+          ansible-playbook --check tests/play-test--15-docker-image-select.yml
