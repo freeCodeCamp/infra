@@ -67,6 +67,77 @@ Each line of a client task log has the field `attrs.CLIENT_LANG`, the language c
 
 Each stack's default network sets the MTU option to 1450, the VPC MTU. Docker subtracts 50 bytes for VXLAN, so containers get MTU 1400. `docker stack deploy` does not change an existing network, so the new MTU takes effect only after the stack's network is re-created (`docker stack rm`, then deploy).
 
+### Rotate the Client R2 Read Token
+
+The client tasks read the bucket `<env>-client-releases` with a Cloudflare user token. Each environment has its own token.
+
+| Place                                                             | Name                                                                                                 |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 1Password, vault Service-Automation                               | `R2-User-Token-<Env>-Client-Releases-Read` (Access Key ID, Secret Access Key, Token value, Endpoint) |
+| GitHub environment `<env>-clients` of `freeCodeCamp/freeCodeCamp` | `CLIENT_R2_READ_ACCESS_KEY_ID`, `CLIENT_R2_READ_SECRET_ACCESS_KEY`                                   |
+| The client stack                                                  | `CLIENT_R2_ACCESS_KEY_ID`, `CLIENT_R2_SECRET_ACCESS_KEY`                                             |
+
+Rotate the token when it leaks, and when a person with Docker access on the manager leaves. `docker service inspect` shows the token. Also rotate it before the owner of the token leaves the Cloudflare account. A user token stops when its user is removed from the account ([R2 API tokens](https://developers.cloudflare.com/r2/api/tokens/)).
+
+Do not use **Roll** on the old token. Roll stops the old token at once, before the stacks have the new token.
+
+1. Read the ID of the old token with `cf user tokens list`. Keep it for step 6. The new token has the same name.
+2. Write a policy file. It is a JSON array with one policy:
+
+   ```json
+   [
+     {
+       "effect": "allow",
+       "resources": {
+         "com.cloudflare.edge.r2.bucket.<ACCOUNT_ID>_default_<env>-client-releases": "*"
+       },
+       "permission_groups": [
+         { "id": "<group id>", "name": "Workers R2 Storage Bucket Item Read" }
+       ]
+     }
+   ]
+   ```
+
+   `cf user tokens permission-groups` shows the group ID. Create the token:
+
+   ```shell
+   cf user tokens create --name R2-User-Token-<Env>-Client-Releases-Read --policies @<file>
+   ```
+
+   The command shows the token value. Clear the terminal scrollback after step 3.
+
+3. Put the new values in the 1Password item. The Access Key ID is the token `id`. The Secret Access Key is the SHA-256 of the token `value`, with no newline. Paste the value at the hidden prompt. The command puts the hash on the clipboard and shows nothing:
+
+   ```shell
+   read -rs TOKEN_VALUE && printf '%s' "$TOKEN_VALUE" | shasum -a 256 | cut -d ' ' -f 1 | tr -d '\n' | pbcopy && unset TOKEN_VALUE
+   ```
+
+4. Set each GitHub secret. `gh` asks for the value at a hidden prompt. Then clear the clipboard:
+
+   ```shell
+   gh secret set CLIENT_R2_READ_ACCESS_KEY_ID --repo freeCodeCamp/freeCodeCamp --env <env>-clients
+   gh secret set CLIENT_R2_READ_SECRET_ACCESS_KEY --repo freeCodeCamp/freeCodeCamp --env <env>-clients
+   printf '' | pbcopy
+   ```
+
+5. Deploy all languages outside the housekeeping window. Use `main` for staging and `prod-current` for production:
+
+   ```shell
+   gh workflow run deploy-client.yml --repo freeCodeCamp/freeCodeCamp --ref <main|prod-current> -f target_language=all
+   ```
+
+   Make sure that all 12 language jobs pass. On the manager, make sure that each stack updated after the run started:
+
+   ```shell
+   docker service inspect --format '{{.UpdatedAt}}' <env>-client-<lang>_web
+   ```
+
+6. Do not delete the old token while you can need `docker service rollback`. The previous spec of each service holds the old token. After the delete, a rollback works only when the release is still on the node's volume. Delete the old token with the ID from step 1:
+
+   ```shell
+   cf user tokens delete <old token id>
+   ```
+
 ## Stray Overlay Device
 
 Symptom: tasks on one node stay `Rejected` with this error, and the service stays below its target:

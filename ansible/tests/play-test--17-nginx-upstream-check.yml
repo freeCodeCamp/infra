@@ -1,0 +1,82 @@
+---
+- name: Test the check of the upstream list
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars:
+    check_good:
+      - name: api
+        servers:
+          - 198.51.100.11:3000
+          - 198.51.100.12:3000
+      - name: client-eng
+        servers:
+          - 203.0.113.21:5001
+    check_bad:
+      - name: api
+        servers:
+          - 198.51.100.11:3000
+      - name: socrates
+        servers:
+          - "198.51.100.11:3000; return 200"
+      - name: socrates
+        servers:
+          - "198.51.100.11:3000\n"
+      - name: socrates
+        servers:
+          - web.example.org:3000
+      - name: socrates
+        servers:
+          - 198.51.100.11
+      - name: "client-eng\n"
+        servers:
+          - 203.0.113.21:5001
+      - name: client-eng
+        servers: []
+      - name: client-eng
+        servers:
+      - servers:
+          - 203.0.113.21:5001
+      - name: client-eng
+      - name: client-eng
+        servers: 203.0.113.21:5001
+      - name: "client-eng { return 200; }"
+        servers:
+          - 203.0.113.21:5001
+      - client-eng
+      - name: client-eng
+        servers:
+          "203.0.113.21:5001": x
+  tasks:
+    - name: Check a good list
+      ansible.builtin.include_tasks: ../roles/nginx/tasks/check-upstreams.yml
+      vars:
+        nginx_upstreams_to_check: "{{ check_good }}"
+
+    - name: Assert the good list has no bad entry
+      ansible.builtin.assert:
+        that:
+          - nginx_upstreams_bad == []
+        fail_msg: "good list: bad entries {{ nginx_upstreams_bad }}"
+        quiet: true
+
+    - name: Check a list with one good entry and each kind of bad entry
+      block:
+        - name: Check the bad list
+          ansible.builtin.include_tasks: ../roles/nginx/tasks/check-upstreams.yml
+          vars:
+            nginx_upstreams_to_check: "{{ check_bad }}"
+
+        - name: Fail because the check passed the bad list
+          ansible.builtin.fail:
+            msg: the check passed a list with bad entries
+      rescue:
+        - name: Assert the check refused each bad entry and showed no server value
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task.name == 'Check each upstream name and server'
+              - nginx_upstreams_bad == range(2, 15) | list
+              - ansible_failed_result.msg is not search('198\.51\.100|203\.0\.113|example|return')
+            fail_msg: "bad list: failed at '{{ ansible_failed_task.name }}', bad entries {{ nginx_upstreams_bad | default('unset') }}"
+            quiet: true
