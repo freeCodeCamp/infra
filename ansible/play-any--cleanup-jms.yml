@@ -5,12 +5,7 @@
   max_fail_percentage: 0
   gather_facts: false
   tasks:
-    - name: Prune stopped containers, unused networks, dangling images and build cache
-      ansible.builtin.command:
-        cmd: docker system prune --force
-      register: prune_result
-      changed_when: "'Total reclaimed space: 0B' not in prune_result.stdout"
-
-    - name: Show the reclaimed space
-      ansible.builtin.debug:
-        msg: "{{ prune_result.stdout_lines | default([]) | last | default('not run') }}"
+    - name: Remove old Docker images
+      ansible.builtin.include_role:
+        name: docker
+        tasks_from: image-cleanup.yml

@@ -59,3 +59,8 @@
         group: root
         mode: "0644"
       when: housekeeping_textfile.stat.isdir | default(false)
+
+    - name: Remove old Docker images
+      ansible.builtin.include_role:
+        name: docker
+        tasks_from: image-cleanup.yml

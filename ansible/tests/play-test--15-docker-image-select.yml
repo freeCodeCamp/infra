@@ -1,0 +1,192 @@
+---
+- name: Test the selection of old Docker images
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars:
+    select_cutoff: "2026-12-07 16:15:04"
+  tasks:
+    - name: Select images, case 1, keep the 2 newest of a repository and remove the older ones
+      ansible.builtin.include_role:
+        name: docker
+        tasks_from: image-select.yml
+        apply:
+          vars:
+            docker_image_cutoff: "{{ select_cutoff }}"
+            docker_image_lines:
+              - "sha256:a1|reg/app|2026-12-10 10:00:00 +0000 UTC"
+              - "sha256:a2|reg/app|2026-12-01 10:00:00 +0000 UTC"
+              - "sha256:a3|reg/app|2026-11-20 10:00:00 +0000 UTC"
+              - "sha256:a4|reg/app|2026-11-10 10:00:00 +0000 UTC"
+            docker_images_in_use: []
+
+    - name: Assert case 1
+      ansible.builtin.assert:
+        that:
+          - docker_images_to_remove | sort == want | sort
+        fail_msg: "case 1: got {{ docker_images_to_remove }}, want {{ want }}"
+        quiet: true
+      vars:
+        want:
+          - "sha256:a3"
+          - "sha256:a4"
+
+    - name: Select images, case 2, keep the 2 newest when both are older than the cutoff
+      ansible.builtin.include_role:
+        name: docker
+        tasks_from: image-select.yml
+        apply:
+          vars:
+            docker_image_cutoff: "{{ select_cutoff }}"
+            docker_image_lines:
+              - "sha256:b1|reg/old|2026-10-01 10:00:00 +0000 UTC"
+              - "sha256:b2|reg/old|2026-09-01 10:00:00 +0000 UTC"
+            docker_images_in_use: []
+
+    - name: Assert case 2
+      ansible.builtin.assert:
+        that:
+          - docker_images_to_remove | sort == want | sort
+        fail_msg: "case 2: got {{ docker_images_to_remove }}, want {{ want }}"
+        quiet: true
+      vars:
+        want: []
+
+    - name: Select images, case 3, count an ID that shows twice in one repository once
+      ansible.builtin.include_role:
+        name: docker
+        tasks_from: image-select.yml
+        apply:
+          vars:
+            docker_image_cutoff: "{{ select_cutoff }}"
+            docker_image_lines:
+              - "sha256:c1|reg/dup|2026-11-01 10:00:00 +0000 UTC"
+              - "sha256:c1|reg/dup|2026-11-01 10:00:00 +0000 UTC"
+              - "sha256:c2|reg/dup|2026-10-01 10:00:00 +0000 UTC"
+              - "sha256:c3|reg/dup|2026-09-01 10:00:00 +0000 UTC"
+            docker_images_in_use: []
+
+    - name: Assert case 3
+      ansible.builtin.assert:
+        that:
+          - docker_images_to_remove | sort == want | sort
+        fail_msg: "case 3: got {{ docker_images_to_remove }}, want {{ want }}"
+        quiet: true
+      vars:
+        want:
+          - "sha256:c3"
+
+    - name: Select images, case 4, keep an image that a container uses
+      ansible.builtin.include_role:
+        name: docker
+        tasks_from: image-select.yml
+        apply:
+          vars:
+            docker_image_cutoff: "{{ select_cutoff }}"
+            docker_image_lines:
+              - "sha256:d1|reg/use|2026-12-01 10:00:00 +0000 UTC"
+              - "sha256:d2|reg/use|2026-11-01 10:00:00 +0000 UTC"
+              - "sha256:d3|reg/use|2026-10-01 10:00:00 +0000 UTC"
+            docker_images_in_use:
+              - "sha256:d3"
+
+    - name: Assert case 4
+      ansible.builtin.assert:
+        that:
+          - docker_images_to_remove | sort == want | sort
+        fail_msg: "case 4: got {{ docker_images_to_remove }}, want {{ want }}"
+        quiet: true
+      vars:
+        want: []
+
+    - name: Select images, case 5, keep an image that is young, whatever its rank
+      ansible.builtin.include_role:
+        name: docker
+        tasks_from: image-select.yml
+        apply:
+          vars:
+            docker_image_cutoff: "{{ select_cutoff }}"
+            docker_image_lines:
+              - "sha256:e1|reg/young|2026-12-13 10:00:00 +0000 UTC"
+              - "sha256:e2|reg/young|2026-12-12 10:00:00 +0000 UTC"
+              - "sha256:e3|reg/young|2026-12-11 10:00:00 +0000 UTC"
+            docker_images_in_use: []
+
+    - name: Assert case 5
+      ansible.builtin.assert:
+        that:
+          - docker_images_to_remove | sort == want | sort
+        fail_msg: "case 5: got {{ docker_images_to_remove }}, want {{ want }}"
+        quiet: true
+      vars:
+        want: []
+
+    - name: Select images, case 6, remove old untagged images and do not rank them
+      ansible.builtin.include_role:
+        name: docker
+        tasks_from: image-select.yml
+        apply:
+          vars:
+            docker_image_cutoff: "{{ select_cutoff }}"
+            docker_image_lines:
+              - "sha256:f1|<none>|2026-10-01 10:00:00 +0000 UTC"
+              - "sha256:f2|<none>|2026-10-02 10:00:00 +0000 UTC"
+              - "sha256:f3|<none>|2026-12-13 10:00:00 +0000 UTC"
+            docker_images_in_use: []
+
+    - name: Assert case 6
+      ansible.builtin.assert:
+        that:
+          - docker_images_to_remove | sort == want | sort
+        fail_msg: "case 6: got {{ docker_images_to_remove }}, want {{ want }}"
+        quiet: true
+      vars:
+        want:
+          - "sha256:f1"
+          - "sha256:f2"
+
+    - name: Select images, case 7, keep an ID that is kept in one repository and old in another
+      ansible.builtin.include_role:
+        name: docker
+        tasks_from: image-select.yml
+        apply:
+          vars:
+            docker_image_cutoff: "{{ select_cutoff }}"
+            docker_image_lines:
+              - "sha256:g5|reg/one|2026-10-03 10:00:00 +0000 UTC"
+              - "sha256:g4|reg/one|2026-10-02 10:00:00 +0000 UTC"
+              - "sha256:g1|reg/one|2026-10-01 10:00:00 +0000 UTC"
+              - "sha256:g0|reg/one|2026-09-01 10:00:00 +0000 UTC"
+              - "sha256:g1|reg/two|2026-10-01 10:00:00 +0000 UTC"
+              - "sha256:g2|reg/two|2026-09-01 10:00:00 +0000 UTC"
+            docker_images_in_use: []
+
+    - name: Assert case 7
+      ansible.builtin.assert:
+        that:
+          - docker_images_to_remove | sort == want | sort
+        fail_msg: "case 7: got {{ docker_images_to_remove }}, want {{ want }}"
+        quiet: true
+      vars:
+        want:
+          - "sha256:g0"
+
+    - name: Select images, case 8, select nothing from no images
+      ansible.builtin.include_role:
+        name: docker
+        tasks_from: image-select.yml
+        apply:
+          vars:
+            docker_image_cutoff: "{{ select_cutoff }}"
+            docker_image_lines: []
+            docker_images_in_use: []
+
+    - name: Assert case 8
+      ansible.builtin.assert:
+        that:
+          - docker_images_to_remove | sort == want | sort
+        fail_msg: "case 8: got {{ docker_images_to_remove }}, want {{ want }}"
+        quiet: true
+      vars:
+        want: []

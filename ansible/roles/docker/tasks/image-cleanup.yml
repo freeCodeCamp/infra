@@ -1,0 +1,74 @@
+---
+- name: Remove old Docker images
+  block:
+    - name: Read the state of the images
+      environment:
+        TZ: UTC
+      check_mode: false
+      block:
+        - name: List the images
+          ansible.builtin.command:
+            argv:
+              - docker
+              - image
+              - ls
+              - --all
+              - --no-trunc
+              - --format
+              - "{% raw %}{{.ID}}|{{.Repository}}|{{.CreatedAt}}{% endraw %}"
+          timeout: 60
+          register: docker_image_list
+          changed_when: false
+
+        - name: List the images that containers use
+          ansible.builtin.shell:
+            cmd: docker ps -aq --no-trunc | xargs -r docker inspect --format {% raw %}'{{.Image}}'{% endraw %} || true
+            executable: /bin/bash
+          timeout: 60
+          register: docker_image_used
+          changed_when: false
+
+        - name: Find the cutoff of the age rule
+          ansible.builtin.command:
+            argv:
+              - date
+              - -u
+              - -d
+              - "{{ docker_image_cleanup_min_age_days }} days ago"
+              - +%Y-%m-%d %H:%M:%S
+          register: docker_image_cutoff_read
+          changed_when: false
+
+    - name: Select the old images
+      ansible.builtin.include_tasks: image-select.yml
+      vars:
+        docker_image_lines: "{{ docker_image_list.stdout_lines }}"
+        docker_images_in_use: "{{ docker_image_used.stdout_lines }}"
+        docker_image_cutoff: "{{ docker_image_cutoff_read.stdout | trim }}"
+
+    - name: Remove the old images by ID
+      ansible.builtin.command:
+        argv:
+          - docker
+          - image
+          - rm
+          - "{{ item }}"
+      timeout: 120
+      loop: "{{ docker_images_to_remove }}"
+      register: docker_image_rm
+      changed_when: docker_image_rm.rc == 0
+      failed_when: false
+
+    - name: Show each image that Docker refused to remove
+      ansible.builtin.debug:
+        msg: "{{ item.item }}: {{ item.stderr | default('') | trim }}"
+      loop: "{{ docker_image_rm.results | selectattr('rc', 'defined') | rejectattr('rc', 'equalto', 0) | list }}"
+      loop_control:
+        label: "{{ item.item }}"
+  rescue:
+    - name: Show why the image cleanup failed
+      ansible.builtin.debug:
+        msg:
+          - "Image cleanup stopped at '{{ ansible_failed_task.name }}'"
+          - "{{ ansible_failed_result.msg | default('no message') }}"
+          - "{{ ansible_failed_result.stderr | default('') | trim }}"

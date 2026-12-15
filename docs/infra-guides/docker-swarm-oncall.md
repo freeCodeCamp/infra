@@ -244,7 +244,7 @@ All services log to the local Docker `json-file` driver, rotated per node:
 
 `svc-watchdog-vxlan` is global and runs once at deploy, on each node. It does not retry, so a rejected task waits for its next scheduled run.
 
-Do not add a scheduled image prune to this stack. With the containerd image store, a prune breaks the image pulls that run at the same time ([moby#53321](https://github.com/moby/moby/issues/53321)). Gantry removes the old images of the services it updates with `docker image rm`.
+Do not add a scheduled image prune to this stack. With the containerd image store, a prune breaks the image pulls that run at the same time ([moby#53321](https://github.com/moby/moby/issues/53321)). Gantry removes the old images of the services it updates with `docker image rm`. The Wednesday and Saturday housekeeping run removes the other old images the same way, one node at a time in each group, in `play-any--update.yml`.
 
 If the manager reports a permission error on `/home/freecodecamp/.docker`, run this on the manager (`ssh freecodecamp@ops-vm-swarm-mgr-1`):
 

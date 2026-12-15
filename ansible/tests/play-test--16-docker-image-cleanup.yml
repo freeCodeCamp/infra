@@ -1,0 +1,192 @@
+---
+- name: Test the removal of old Docker images
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars:
+    cleanup_lines:
+      - "sha256:x1|reg/app|2026-12-10 10:00:00 +0000 UTC"
+      - "sha256:x2|reg/app|2026-11-20 10:00:00 +0000 UTC"
+      - "sha256:x3|reg/app|2026-11-10 10:00:00 +0000 UTC"
+      - "sha256:x4|reg/app|2026-11-01 10:00:00 +0000 UTC"
+      - "sha256:x5|reg/app|2026-10-01 10:00:00 +0000 UTC"
+    cleanup_cases:
+      ok:
+        down: false
+        inspect_exit: 0
+        rm_exit: 0
+      vanished_container:
+        down: false
+        inspect_exit: 1
+        rm_exit: 0
+      refusal:
+        down: false
+        inspect_exit: 0
+        rm_exit: 1
+      docker_down:
+        down: true
+        inspect_exit: 0
+        rm_exit: 0
+  tasks:
+    - name: Run the cleanup against a stub docker
+      block:
+        - name: Make the stub directory
+          ansible.builtin.tempfile:
+            state: directory
+            suffix: imagecleanup
+          check_mode: false
+          register: cleanup_tmp
+
+        - name: Make a stub directory for each case
+          ansible.builtin.file:
+            path: "{{ cleanup_tmp.path }}/{{ item.key }}"
+            state: directory
+            mode: "0755"
+          loop: "{{ cleanup_cases | dict2items }}"
+          loop_control:
+            label: "{{ item.key }}"
+          check_mode: false
+
+        - name: Write the stub docker of each case
+          ansible.builtin.copy:
+            dest: "{{ cleanup_tmp.path }}/{{ item.key }}/docker"
+            mode: "0755"
+            content: |
+              #!/usr/bin/env bash
+              {{ "echo 'Cannot connect to the Docker daemon' >&2; exit 1" if item.value.down else ':' }}
+              case "$1 $2" in
+                "image ls")
+                  [[ " $* " == *" --all "* ]] || exit 2
+              {% for line in cleanup_lines %}
+                  printf '%s\n' '{{ line }}'
+              {% endfor %}
+                  exit 0 ;;
+                "image rm")
+                  printf '%s\n' "$3" >> '{{ cleanup_tmp.path }}/{{ item.key }}/rm.log'
+                  exit {{ item.value.rm_exit }} ;;
+              esac
+              case "$1" in
+                ps)
+                  [[ "$2" == "-aq" ]] || exit 2
+                  printf 'c1\nc2\n' ;;
+                inspect)
+                  printf 'sha256:x3\n'
+                  exit {{ item.value.inspect_exit }} ;;
+              esac
+          loop: "{{ cleanup_cases | dict2items }}"
+          loop_control:
+            label: "{{ item.key }}"
+          check_mode: false
+
+        - name: Write the stub date of each case
+          ansible.builtin.copy:
+            dest: "{{ cleanup_tmp.path }}/{{ item.key }}/date"
+            mode: "0755"
+            content: |
+              #!/usr/bin/env bash
+              printf '2026-12-07 16:15:04\n'
+          loop: "{{ cleanup_cases | dict2items }}"
+          loop_control:
+            label: "{{ item.key }}"
+          check_mode: false
+
+        - name: Make an empty removal log for each case
+          ansible.builtin.copy:
+            dest: "{{ cleanup_tmp.path }}/{{ item.key }}/rm.log"
+            content: ""
+            mode: "0644"
+          loop: "{{ cleanup_cases | dict2items }}"
+          loop_control:
+            label: "{{ item.key }}"
+          check_mode: false
+
+        - name: Reset the facts of the cleanup
+          ansible.builtin.set_fact:
+            docker_images_to_remove: unset
+            docker_image_rm: unset
+
+        - name: Run the cleanup with all reads working
+          ansible.builtin.include_role:
+            name: docker
+            tasks_from: image-cleanup.yml
+            apply:
+              environment:
+                PATH: "{{ cleanup_tmp.path }}/ok:{{ lookup('ansible.builtin.env', 'PATH') }}"
+
+        - name: Assert the old images that no container uses are selected and removed
+          vars:
+            removed: "{{ lookup('ansible.builtin.file', cleanup_tmp.path ~ '/ok/rm.log').split() | sort }}"
+          ansible.builtin.assert:
+            that:
+              - docker_images_to_remove | sort == ['sha256:x4', 'sha256:x5']
+              - removed == ([] if ansible_check_mode else ['sha256:x4', 'sha256:x5'])
+            fail_msg: "ok: selected {{ docker_images_to_remove }}, removed '{{ removed }}'"
+            quiet: true
+
+        - name: Reset the selection
+          ansible.builtin.set_fact:
+            docker_images_to_remove: unset
+
+        - name: Run the cleanup when a container goes away during the inspect
+          ansible.builtin.include_role:
+            name: docker
+            tasks_from: image-cleanup.yml
+            apply:
+              environment:
+                PATH: "{{ cleanup_tmp.path }}/vanished_container:{{ lookup('ansible.builtin.env', 'PATH') }}"
+
+        - name: Assert the in-use image stays when the inspect exits with an error
+          ansible.builtin.assert:
+            that:
+              - docker_images_to_remove | sort == ['sha256:x4', 'sha256:x5']
+            quiet: true
+
+        - name: Reset the selection again
+          ansible.builtin.set_fact:
+            docker_images_to_remove: unset
+
+        - name: Run the cleanup when Docker refuses the removal
+          ansible.builtin.include_role:
+            name: docker
+            tasks_from: image-cleanup.yml
+            apply:
+              environment:
+                PATH: "{{ cleanup_tmp.path }}/refusal:{{ lookup('ansible.builtin.env', 'PATH') }}"
+
+        - name: Assert the play went on after the refusal
+          vars:
+            tried: "{{ lookup('ansible.builtin.file', cleanup_tmp.path ~ '/refusal/rm.log').split() | sort }}"
+          ansible.builtin.assert:
+            that:
+              - docker_images_to_remove | sort == ['sha256:x4', 'sha256:x5']
+              - tried == ([] if ansible_check_mode else ['sha256:x4', 'sha256:x5'])
+              - ansible_check_mode or docker_image_rm.results | map(attribute='rc') | list == [1, 1]
+            quiet: true
+
+        - name: Reset the selection for the last case
+          ansible.builtin.set_fact:
+            docker_images_to_remove: unset
+
+        - name: Run the cleanup when Docker is down
+          ansible.builtin.include_role:
+            name: docker
+            tasks_from: image-cleanup.yml
+            apply:
+              environment:
+                PATH: "{{ cleanup_tmp.path }}/docker_down:{{ lookup('ansible.builtin.env', 'PATH') }}"
+
+        - name: Assert the cleanup ended in the rescue and removed nothing
+          ansible.builtin.assert:
+            that:
+              - docker_images_to_remove == 'unset'
+              - (lookup('ansible.builtin.file', cleanup_tmp.path ~ '/docker_down/rm.log') | trim) == ''
+            quiet: true
+
+      always:
+        - name: Remove the stub directory
+          ansible.builtin.file:
+            path: "{{ cleanup_tmp.path }}"
+            state: absent
+          when: cleanup_tmp.path is defined
+          check_mode: false

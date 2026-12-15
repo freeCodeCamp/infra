@@ -12,3 +12,5 @@ docker_held_packages:
 docker_log_max_size: 50m
 docker_log_max_file: "5"
 docker_group_users: []
+docker_image_cleanup_keep: 2
+docker_image_cleanup_min_age_days: 7
