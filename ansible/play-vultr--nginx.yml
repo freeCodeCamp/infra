@@ -28,6 +28,14 @@
         fail_msg: "The Origin CA envelope lacks {{ nginx_tls_required | difference(nginx_tls_to_write | list) }}"
         quiet: true
 
+    - name: Decrypt the upstream list once for the check
+      ansible.builtin.set_fact:
+        nginx_upstreams_to_check: "{{ nginx_upstreams }}"
+      no_log: true
+
+    - name: Refuse an upstream list with a bad name or server
+      ansible.builtin.include_tasks: roles/nginx/tasks/check-upstreams.yml
+
     - name: Remove the sysctl file of the old probe listener
       ansible.builtin.file:
         path: /etc/sysctl.d/60-nginx-probe.conf
