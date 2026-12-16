@@ -56,12 +56,16 @@ All services → json-file logging (local, rotated)
 
 ### Environment Variables
 
-Export these 2 variables before `docker stack deploy`. Container logs use the local `json-file` driver (rotated 10m × 3, compressed) — no logging credentials needed.
+Export these 4 variables before `docker stack deploy`. Container logs use the local `json-file` driver (rotated 10m × 3, compressed) — no logging credentials needed.
 
-| Variable                | Used by     | Value                                                                               |
-| ----------------------- | ----------- | ----------------------------------------------------------------------------------- |
-| `WEBHOOK_SECRET`        | svc-webhook | Shared secret for `/hooks/run-gantry`. Same value as the GHA secret.                |
-| `GITHUB_DISPATCH_TOKEN` | dispatchers | Fine-grained PAT of the bot account. Actions read/write on `news` and `infra` only. |
+| Variable                | Used by     | Value                                                                                                          |
+| ----------------------- | ----------- | -------------------------------------------------------------------------------------------------------------- |
+| `WEBHOOK_SECRET`        | svc-webhook | Shared secret for `/hooks/run-gantry`. Same value as the GHA secret.                                           |
+| `DEPLOY_STG_SECRET`     | svc-webhook | Secret for `/hooks/deploy-stg`. Same value as `DEPLOY_HOOK_SECRET` of `stg-api` and `stg-clients`.             |
+| `DEPLOY_PRD_SECRET`     | svc-webhook | Secret for `/hooks/deploy-prd`. Same value as `DEPLOY_HOOK_SECRET` of `prd-api` and `prd-clients`.             |
+| `GITHUB_DISPATCH_TOKEN` | dispatchers | Fine-grained PAT of the bot account. Actions read/write on `news` and `infra` only.                            |
+
+Use a different value for each of the 3 webhook secrets. A staging secret must not open a production hook.
 
 Anyone with Docker access on the manager can read these values with `docker service inspect`. Rotate a value after you remove such access.
 
@@ -84,7 +88,7 @@ A Docker secret cannot change. To change a value, see [Rotate a Chat Webhook](#r
 
 ### Swarm Config Names
 
-Swarm configs are immutable. When you change `run_gantry.sh`, `hooks-relay.json`, a file in `scripts/` or `.github/actions/notify-chat/chat.sh` (the config `scripts_chat`), increase the version suffix of its `name:` in `stack-oncall.yml` (for example `oncall_scripts_lib_v1` → `oncall_scripts_lib_v2`). If you do not, `docker stack deploy` fails. The config `hooks_json` is named `oncall_hooks_json_v1`. When you change `hooks.json`, increase its suffix.
+Swarm configs are immutable. When you change `run_gantry.sh`, `deploy_service.sh`, `hooks-relay.json`, a file in `scripts/` or `.github/actions/notify-chat/chat.sh` (the config `scripts_chat`), increase the version suffix of its `name:` in `stack-oncall.yml` (for example `oncall_scripts_lib_v1` → `oncall_scripts_lib_v2`). If you do not, `docker stack deploy` fails. The config `hooks_json` is named `oncall_hooks_json_v2`. When you change `hooks.json`, increase its suffix.
 
 ### Dispatchers
 
@@ -172,7 +176,7 @@ sh docker/swarm/stacks/oncall/scripts/test.sh
 
 - Set `WEBHOOK_SECRET` env var to a strong random string (shared with GHA secrets)
 - Port 9889 is exposed on the host; reverse proxy with Nginx (out of scope)
-- Hook endpoint: `/hooks/run-gantry`
+- Hook endpoints: `/hooks/run-gantry`, and `/hooks/deploy-stg` and `/hooks/deploy-prd` (see [Deploy Hooks](#deploy-hooks))
 
 ### Logging Configuration
 
@@ -329,6 +333,33 @@ Trigger an on-demand Gantry update from a GitHub Actions workflow using an ephem
 The hook waits for Gantry and returns its real result. The Gantry job runs with `--restart-condition none`, and `run_gantry.sh` polls its task state every 5 s (`GANTRY_JOB_POLL`). It answers 200 when the task is `Complete`, and 500 with the Gantry log when the task is `Failed`, `Rejected` or `Shutdown`. After 330 s (`GANTRY_JOB_DEADLINE`) it answers 500 with `Gantry still running after 330 s; result unknown` and leaves the job running; the job name is in the output. A wrong secret gets 403. The curl in the deploy job waits up to 360 s, so the job needs a `timeout-minutes` above 6. Roll out the callers with `--max-time 360` first (they are harmless against the old hook), then redeploy the oncall stack with the new hook; the reverse order makes every deploy job fail with curl exit 28.
 
 **Required GHA secrets:** `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `WEBHOOK_HOST` (Tailscale hostname: `swarm-wh-vultr.<tailnet>.ts.net`), `WEBHOOK_SECRET`
+
+## Deploy Hooks
+
+The hooks `/hooks/deploy-stg` and `/hooks/deploy-prd` are for the deploy workflows of `freeCodeCamp/freeCodeCamp`. Each call updates one API or client service to an exact image digest. `deploy_service.sh` runs `docker service update` on the manager, so a workflow that calls a hook needs no SSH. A workflow that has no hook call deploys over Tailscale SSH.
+
+Each hook takes its environment from `hooks.json`, not from the request. The header `X-Webhook-Secret` must match `DEPLOY_STG_SECRET` or `DEPLOY_PRD_SECRET`. The JSON body has these fields:
+
+| Field            | API service                         | Client service                             |
+| ---------------- | ----------------------------------- | ------------------------------------------ |
+| `service`        | `<env>-api_svc-api-alpha` or `bravo` | `<env>-client-<lang>_web`                  |
+| `image`          | `<repository>@sha256:<digest>`      | `<repository>@sha256:<digest>`             |
+| `version`        | The image tag, for example `abc1234-20261216-1200` | The image tag                 |
+| `log_level`      | `debug`, `info` or `warn`           | Empty                                      |
+| `release`        | Empty                               | `<env>-release-<run>-<attempt>`            |
+| `release_sha256` | Empty                               | The sha256 of the release archive          |
+
+The script refuses a service of the other environment, and an image from a repository other than the one that the service runs. It refuses each value that does not match its pattern. It sets only `DEPLOYMENT_VERSION`, plus `FCC_API_LOG_LEVEL` for the API, or `CLIENT_RELEASE` and `CLIENT_RELEASE_SHA256` for a client. The other variables of the service stay as they are.
+
+The hook answers:
+
+- 200 when the update completes, or when the service already runs the request.
+- 500 with the reason when the script refuses the request, the update rolls back or pauses, or the service does not exist. A missing service needs a stack deploy from the CLI: see [API](docker-swarm-api.md#change-a-secret-or-the-stack-file) and [Clients](docker-swarm.md#deploy-a-client-stack-from-the-cli).
+- 500 with `result unknown after 900 s` when the update runs longer than `DEPLOY_DEADLINE` (900 s). The update continues. Read its state with `docker service inspect <service>`.
+- 500 with `a rollout of this request still runs` when an earlier call for the same request has not finished.
+- 403 when the secret is wrong.
+
+A workflow that calls a hook sends the secret from the GitHub secret `DEPLOY_HOOK_SECRET` of its environment. A call to a client service can take up to 900 s, so set the curl `--max-time` and the job `timeout-minutes` above that.
 
 ## Testing Webhook
 
