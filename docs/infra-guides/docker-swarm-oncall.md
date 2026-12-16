@@ -172,6 +172,14 @@ Gantry sends its notifications to `svc-chat-relay` (`http://svc-chat-relay:9000/
 sh docker/swarm/stacks/oncall/scripts/test.sh
 ```
 
+`test.sh` runs the scripts against fake `docker` commands. Before you merge a change to `deploy_service.sh`, also run `swarm-test.sh`. It starts a throwaway `docker:dind` swarm with one service. The service has the update and rollback settings of the live API services and a shorter healthcheck. The test runs `deploy_service.sh` through a rollout, a repeat request and a rollback. It takes about 5 minutes and needs Docker on your machine.
+
+```bash
+bash docker/swarm/stacks/oncall/scripts/swarm-test.sh
+```
+
+If you change the update or rollback settings in `stack-api.yml`, change them in `swarm-test.sh` too. If you upgrade Docker on the Swarm nodes, change the `docker:dind` tag in `swarm-test.sh` to the same version.
+
 ### Webhook Configuration
 
 - Set `WEBHOOK_SECRET` env var to a strong random string (shared with GHA secrets)
