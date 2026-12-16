@@ -1,8 +1,21 @@
 # Tailscale Infrastructure Inventory
 
-Tailscale devices that the repository defines in a file. Hosts also join the tailnet through `ansible/play-tailscale--1a-up.yml`. The admin console lists every device.
+Tailscale devices that the repository defines in a file. Hosts also join the tailnet through the Ansible plays below. The admin console lists every device.
 
-On Vultr, only the 3 o11y VMs and the Swarm manager join. Other Vultr VMs use public SSH (key-only).
+On Vultr, these plays join the VMs to the tailnet. Public SSH (key-only) stays open on each VM.
+
+- `play-vultr--base.yml` and `play-tailscale--1b-server-join.yml` join the fleet VMs (the `vultr_fleet` group: labels that start with `stg-`, `prd-` or `tst-`). Each fleet VM gets the tag `tag:server`, with Tailscale SSH and Tailscale DNS off.
+- The Swarm manager and the 3 o11y VMs join through `play-tailscale--1a-up.yml`. This play refuses a fleet VM.
+
+## Fleet Join
+
+The fleet join reads the field `credential` of the 1Password item `Tailscale-OAuth-Client-server-join` in the vault `Service-Automation`. The item holds the secret of an OAuth client with the scope `auth_keys` and the tag `tag:server`. Sign in to `op` on `freecodecamp.1password.com` before you run the play. If the item is missing, the base play stops at the join, after every role.
+
+The play skips the join on a VM that is on the tailnet. Then it checks that the VM is online with only `tag:server`, with Tailscale SSH and Tailscale DNS off. If the check fails on a VM:
+
+1. On the VM, run `sudo tailscale logout`.
+2. In the admin console, remove the device of the VM.
+3. Run `play-tailscale--1b-server-join.yml` with `-e variable_host=<VM name>`.
 
 ## Architecture
 

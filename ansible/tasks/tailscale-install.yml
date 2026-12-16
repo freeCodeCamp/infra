@@ -1,0 +1,40 @@
+---
+- name: Install Tailscale Dependencies
+  ansible.builtin.apt:
+    name:
+      - gnupg2
+      - gnupg-agent
+      - apt-transport-https
+      - python3-apt
+      - python3-debian
+      - jq
+    state: present
+    cache_valid_time: 3600
+
+- name: Remove the legacy Tailscale APT source files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/apt/sources.list.d/pkgs_tailscale_com_stable_{{ ansible_distribution | lower }}.list
+    - /etc/apt/sources.list.d/tailscale.list
+
+- name: Add Tailscale APT Repository
+  ansible.builtin.deb822_repository:
+    name: tailscale
+    types: deb
+    uris: "{{ tailscale_repo_uri }}"
+    suites: "{{ ansible_distribution_release | lower }}"
+    components: main
+    signed_by: "{{ tailscale_repo_uri }}/{{ ansible_distribution_release | lower }}.noarmor.gpg"
+    state: present
+  vars:
+    tailscale_repo_uri: "https://pkgs.tailscale.com/stable/{{ ansible_distribution | lower }}"
+
+- name: Install Tailscale
+  ansible.builtin.apt:
+    name: tailscale
+    state: present
+    update_cache: true
+  # In check mode the repository file is not written, so a host without Tailscale has no package to find.
+  ignore_errors: "{{ ansible_check_mode }}"

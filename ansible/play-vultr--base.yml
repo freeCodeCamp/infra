@@ -37,3 +37,12 @@
     - node-exporter
     - fluent_bit
     - sshd
+
+  post_tasks:
+    - name: Install Tailscale on a fleet host
+      ansible.builtin.include_tasks: tasks/tailscale-install.yml
+      when: "'vultr_fleet' in group_names"
+
+    - name: Join a fleet host to the tailnet
+      ansible.builtin.include_tasks: tasks/tailscale-server-join.yml
+      when: "'vultr_fleet' in group_names"

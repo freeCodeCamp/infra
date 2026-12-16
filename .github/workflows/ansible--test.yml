@@ -138,3 +138,29 @@ jobs:
         run: |
           source .venv/bin/activate
           ansible-playbook --check tests/play-test--17-nginx-upstream-check.yml
+
+      - name: Unit Test the Fleet Join to the Tailnet
+        run: |
+          source .venv/bin/activate
+          ansible-playbook --check tests/play-test--18-tailscale-server-join.yml
+
+      - name: Unit Test the Fleet Guard of the Tailnet Join Play
+        run: |
+          source .venv/bin/activate
+          if out=$(TF_VAR_vpc_cidr=198.51.100.0/24 ansible-playbook --check -i tests/inventory/fixture.yml -i inventory/constructed.yml -c local -e variable_host=stg-vm-api-1 -e tailscale_auth_key=x play-tailscale--1a-up.yml 2>&1); then
+            echo "$out"
+            exit 1
+          fi
+          grep -q 'is a fleet host' <<<"$out" || { echo "$out"; exit 1; }
+          if out=$(ansible-playbook --check -i tests/inventory/fixture.yml -c local -e variable_host=tst-vm-mgr-1 -e tailscale_auth_key=x play-tailscale--1a-up.yml 2>&1); then
+            echo "$out"
+            exit 1
+          fi
+          grep -q 'Add -i inventory/constructed.yml' <<<"$out" || { echo "$out"; exit 1; }
+          for fixture in fixture fixture-no-fleet; do
+            out=$(TF_VAR_vpc_cidr=198.51.100.0/24 ansible-playbook --check -i "tests/inventory/$fixture.yml" -i inventory/constructed.yml -c local -e variable_host=ops-vm-swarm-mgr-1 -e tailscale_auth_key=x play-tailscale--1a-up.yml 2>&1) || true
+            if grep -q -e 'is a fleet host' -e 'Add -i inventory/constructed.yml' <<<"$out" || ! grep -q 'TASK \[Fail without an auth key\]' <<<"$out"; then
+              echo "$out"
+              exit 1
+            fi
+          done

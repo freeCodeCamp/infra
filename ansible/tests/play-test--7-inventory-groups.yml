@@ -18,6 +18,16 @@
       ops_swarm_mgr: [ops-vm-swarm-mgr-1]
       ops_o11y_vultr: [ops-vm-o11y-1]
       vultr_pxy: [prd-vm-pxy-2]
+      vultr_fleet:
+        - tst-vm-pxy-1
+        - tst-vm-mgr-1
+        - tst-vm-wkr-1
+        - stg-vm-api-1
+        - prd-vm-pxy-2
+        - prd-vm-soc-1
+        - prd-vm-nws-1
+        - stg-vm-web-1
+        - prd-vm-web-1
   tasks:
     - name: Assert each group holds exactly its expected hosts
       ansible.builtin.assert:
@@ -61,6 +71,6 @@
         - key: ops-vm-o11y-1
           value: [ops_o11y_vultr, provider_vultr]
         - key: prd-vm-web-1
-          value: [prd_web, provider_vultr]
+          value: [prd_web, provider_vultr, vultr_fleet]
       loop_control:
         label: "{{ item.key }}"

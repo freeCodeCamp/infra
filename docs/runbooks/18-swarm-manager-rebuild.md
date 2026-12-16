@@ -129,7 +129,8 @@ Run the same steps on the test VMs, with these changes:
 
 - Step 1: use the snapshot of the last `tst-vultr` apply, not the newest one. A different snapshot re-creates every test VM. Read it with `direnv exec terraform/tst-vultr tofu -chdir=terraform/tst-vultr state show 'vultr_instance.tst["tst-vm-mgr-1"]' | grep snapshot_id`.
 - Step 3: `direnv exec terraform/tst-vultr tofu -chdir=terraform/tst-vultr apply -var snapshot_id="$SNAPSHOT_ID" -replace='vultr_instance.tst["tst-vm-mgr-1"]'`, then `ssh-keygen -R tst-vm-mgr-1`.
-- Steps 2, 5 and 6: `terraform/ops-swarm-vultr` becomes `terraform/tst-vultr`, `ops-vm-swarm-mgr-1` becomes `tst-vm-mgr-1`, `ops_swarm_mgr` becomes `tst_mgr`, and the worker groups become `tst_wkr`.
+- Steps 2 and 6: `terraform/ops-swarm-vultr` becomes `terraform/tst-vultr`, `ops-vm-swarm-mgr-1` becomes `tst-vm-mgr-1`, `ops_swarm_mgr` becomes `tst_mgr`, and the worker groups become `tst_wkr`.
+- Step 5: `tst-vm-mgr-1` is a fleet VM, so `play-tailscale--1a-up.yml` refuses it. Run `ansible-playbook -i inventory/vultr.yml -i inventory/constructed.yml play-tailscale--1b-server-join.yml -e variable_host=tst_mgr` in place of the two commands.
 - Steps 7 and 8: skip them. From the repo root, run `SNAPSHOT_ID="$SNAPSHOT_ID" CONSOLE_LOGIN_OK=yes direnv exec terraform/tst-vultr terraform/tst-vultr/spike-check.sh`.
 
 Record the time from step 3 to the last `Ready` node.
@@ -140,4 +141,4 @@ Record the time from step 3 to the last `Ready` node.
 - **A worker join times out with HTTP 503.** The worker cannot reach the manager on tcp/2377 over the VPC. On the manager, run `ss -Hltn sport = :2377`. From the worker, run `nc -z -w 5 <manager VPC address> 2377`. A host firewall on either VM is the usual cause; the image removes `ufw`.
 - **`docker node ls` shows a node twice, one copy `Down`.** That node joined again with a new node ID. Run `ssh freecodecamp@ops-vm-swarm-mgr-1 sudo docker node rm <ID of the Down copy>`.
 - **The apply stops with `curl: (22) … error: <code>`, `tailscale: delete … failed: HTTP <code>` or a variable `is not set`.** The VM is not deleted. A `curl: (22)` 401 or a missing variable: the OAuth client in `vultr/.env.enc` is wrong or absent (step 2). A 403 on the delete: the client has no right to delete that device. Fix the cause and run step 3 again.
-- **The tailnet name is `ops-vm-swarm-mgr-1-1`.** The old device was still in the tailnet: it did not have the tag `tag:added-by-ops`, or the VM was destroyed without the delete (`tofu taint`, or a delete in the Vultr console). Remove both devices in the Tailscale admin console, then run the second command of step 5 again.
+- **The tailnet name is `ops-vm-swarm-mgr-1-1`.** The old device was still in the tailnet: it did not have the tag `tag:added-by-ops`, or the VM was destroyed without the delete (`tofu taint`, or a delete in the Vultr console). Remove both devices in the Tailscale admin console, then run the second command of step 5 again. On tst, run the step 5 command of the tst practice.
