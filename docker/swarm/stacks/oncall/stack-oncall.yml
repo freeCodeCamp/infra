@@ -265,11 +265,16 @@ services:
       - source: run_gantry
         target: /run_gantry.sh
         mode: 0550
+      - source: deploy_service
+        target: /deploy_service.sh
+        mode: 0550
     volumes:
       - "/var/run/docker.sock:/var/run/docker.sock"
       - "/home/freecodecamp/.docker:/root/.docker"
     environment:
       - "WEBHOOK_SECRET=${WEBHOOK_SECRET:?}"
+      - "DEPLOY_STG_SECRET=${DEPLOY_STG_SECRET:?}"
+      - "DEPLOY_PRD_SECRET=${DEPLOY_PRD_SECRET:?}"
     <<: *logging-config
     deploy:
       replicas: 1
@@ -298,11 +303,14 @@ secrets:
 
 configs:
   hooks_json:
-    name: oncall_hooks_json_v1
+    name: oncall_hooks_json_v2
     file: ./hooks.json
   run_gantry:
     name: oncall_run_gantry_v3
     file: ./run_gantry.sh
+  deploy_service:
+    name: oncall_deploy_service_v1
+    file: ./deploy_service.sh
   scripts_lib:
     name: oncall_scripts_lib_v3
     file: ./scripts/lib.sh

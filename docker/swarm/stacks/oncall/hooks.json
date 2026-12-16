@@ -33,5 +33,59 @@
         "envname": "GANTRY_SERVICES_EXCLUDED_FILTERS"
       }
     ]
+  },
+  {
+    "id": "deploy-stg",
+    "execute-command": "/deploy_service.sh",
+    "command-working-directory": "/",
+    "include-command-output-in-response": true,
+    "include-command-output-in-response-on-error": true,
+    "trigger-rule-mismatch-http-response-code": 403,
+    "trigger-rule": {
+      "match": {
+        "type": "value",
+        "value": "{{ getenv "DEPLOY_STG_SECRET" | js }}",
+        "parameter": {
+          "source": "header",
+          "name": "X-Webhook-Secret"
+        }
+      }
+    },
+    "pass-arguments-to-command": [
+      { "source": "string", "name": "stg" },
+      { "source": "payload", "name": "service" },
+      { "source": "payload", "name": "image" },
+      { "source": "payload", "name": "version" },
+      { "source": "payload", "name": "log_level" },
+      { "source": "payload", "name": "release" },
+      { "source": "payload", "name": "release_sha256" }
+    ]
+  },
+  {
+    "id": "deploy-prd",
+    "execute-command": "/deploy_service.sh",
+    "command-working-directory": "/",
+    "include-command-output-in-response": true,
+    "include-command-output-in-response-on-error": true,
+    "trigger-rule-mismatch-http-response-code": 403,
+    "trigger-rule": {
+      "match": {
+        "type": "value",
+        "value": "{{ getenv "DEPLOY_PRD_SECRET" | js }}",
+        "parameter": {
+          "source": "header",
+          "name": "X-Webhook-Secret"
+        }
+      }
+    },
+    "pass-arguments-to-command": [
+      { "source": "string", "name": "prd" },
+      { "source": "payload", "name": "service" },
+      { "source": "payload", "name": "image" },
+      { "source": "payload", "name": "version" },
+      { "source": "payload", "name": "log_level" },
+      { "source": "payload", "name": "release" },
+      { "source": "payload", "name": "release_sha256" }
+    ]
   }
 ]
