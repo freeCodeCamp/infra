@@ -829,13 +829,18 @@ case "$1 $2" in
         if [ -n "$after" ]; then echo "${FAKE_IMAGE_AFTER:-$FAKE_IMAGE}"; else echo "$FAKE_IMAGE"; fi ;;
       *ContainerSpec.Env*) printf '%s\n' "${FAKE_ENV:-}" | tr ',' '\n' ;;
       *UpdateStatus.State*)
-        if [ -n "$after" ]; then echo "${FAKE_STATE_AFTER:-completed}"; else echo "${FAKE_STATE:-}"; fi ;;
+        if [ -z "$after" ]; then echo "${FAKE_STATE:-}"; exit 0; fi
+        reads=$(( $(cat "$FAKE_LOG.reads" 2>/dev/null || echo 0) + 1 ))
+        echo "$reads" > "$FAKE_LOG.reads"
+        if [ "$reads" -le "${FAKE_UPDATING_READS:-0}" ]; then echo updating; exit 0; fi
+        echo "${FAKE_STATE_AFTER:-completed}" ;;
       *UpdateStatus.Message*) echo "${FAKE_MESSAGE:-}" | tr '_' ' ' ;;
       *) exit 98 ;;
     esac
     exit 0 ;;
   "service update")
     echo update >> "$FAKE_LOG"
+    sleep "${FAKE_UPDATE_SLEEP:-0}"
     : > "$FAKE_LOG.updated"
     exit "${FAKE_UPDATE_RC:-0}" ;;
 esac
@@ -868,7 +873,7 @@ fake=""
 
 run_deploy() {
   : >"$log"
-  rm -f "$log.args" "$log.updated"
+  rm -f "$log.args" "$log.updated" "$log.reads"
   # shellcheck disable=SC2086
   env -i PATH="$work/dbin:/usr/bin:/bin" FAKE_LOG="$log" \
     FAKE_IMAGE="$api_running" \
@@ -1010,6 +1015,27 @@ check "paused update exits 1" "$status" 1
 fake="FAKE_STATE_AFTER=completed"
 run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version" info "" ""
 check "completed update with the old image exits 1" "$status" 1
+
+fake="FAKE_UPDATING_READS=3 FAKE_IMAGE_AFTER=$api_new DEPLOY_POLL=0"
+run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version" info "" ""
+check "update still in its monitor window exits 0 once completed" "$status" 0
+check "update still in its monitor window says deployed" "$(said "deployed $api_new to prd-api_svc-api-alpha")" 1
+check "update still in its monitor window reads the state until completed" "$(cat "$log.reads")" 4
+
+fake="FAKE_UPDATING_READS=2 FAKE_STATE_AFTER=rollback_completed FAKE_MESSAGE=rollback_completed DEPLOY_POLL=0"
+run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version" info "" ""
+check "rollback after the monitor window exits 1" "$status" 1
+check "rollback after the monitor window names the state" "$(said 'rollback_completed')" 1
+
+fake="FAKE_UPDATING_READS=100000 FAKE_IMAGE_AFTER=$api_new DEPLOY_POLL=1 DEPLOY_DEADLINE=2"
+run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version" info "" ""
+check "update still updating at the deadline exits 2" "$status" 2
+check "update still updating at the deadline says the result is unknown" "$(said 'result unknown after 2 s')" 1
+
+fake="FAKE_UPDATING_READS=100000 FAKE_IMAGE_AFTER=$api_new FAKE_UPDATE_SLEEP=2 DEPLOY_POLL=1 DEPLOY_DEADLINE=2"
+run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version" info "" ""
+check "deadline counts from before the update" "$status" 2
+check "deadline spent in the update leaves no poll" "$(cat "$log.reads")" 1
 
 fake="FAKE_UPDATE_RC=1"
 run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version" info "" ""
