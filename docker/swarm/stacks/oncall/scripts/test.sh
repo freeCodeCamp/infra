@@ -812,6 +812,246 @@ check "log and rm failure do not hide success" "$status" 0
 run_gantry FAKE_PS_STATES=Failed FAKE_LOGS_RC=1 FAKE_RM_RC=1
 check "log and rm failure do not hide the failure" "$status" 1
 
+mkdir -p "$work/dbin"
+cat >"$work/dbin/docker" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$*" >> "$FAKE_LOG.args"
+after=
+[ -f "$FAKE_LOG.updated" ] && after=1
+case "$1 $2" in
+  "service inspect")
+    if [ -n "${FAKE_INSPECT_ERR:-}" ]; then
+      printf '%s\n' "$FAKE_INSPECT_ERR" | tr '_' ' ' >&2
+      exit 1
+    fi
+    case "$4" in
+      *ContainerSpec.Image*)
+        if [ -n "$after" ]; then echo "${FAKE_IMAGE_AFTER:-$FAKE_IMAGE}"; else echo "$FAKE_IMAGE"; fi ;;
+      *ContainerSpec.Env*) printf '%s\n' "${FAKE_ENV:-}" | tr ',' '\n' ;;
+      *UpdateStatus.State*)
+        if [ -n "$after" ]; then echo "${FAKE_STATE_AFTER:-completed}"; else echo "${FAKE_STATE:-}"; fi ;;
+      *UpdateStatus.Message*) echo "${FAKE_MESSAGE:-}" | tr '_' ' ' ;;
+      *) exit 98 ;;
+    esac
+    exit 0 ;;
+  "service update")
+    echo update >> "$FAKE_LOG"
+    : > "$FAKE_LOG.updated"
+    exit "${FAKE_UPDATE_RC:-0}" ;;
+esac
+exit 99
+EOF
+cat >"$work/dbin/timeout" <<'EOF'
+#!/bin/sh
+printf 'timeout %s\n' "$1" >> "$FAKE_LOG"
+shift
+if [ -n "${FAKE_TIMEOUT_RC:-}" ]; then
+  : > "$FAKE_LOG.updated"
+  exit "$FAKE_TIMEOUT_RC"
+fi
+exec "$@"
+EOF
+chmod +x "$work/dbin/docker" "$work/dbin/timeout"
+
+api_repo=registry.digitalocean.com/fcc/org/learn-api
+client_repo=registry.digitalocean.com/fcc/dev/learn-client
+old_digest=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+new_digest=sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+sha=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+old_version=abc1234-20261215-0900
+new_version=def5678-20261216-1200
+api_running="$api_repo:$old_version@$old_digest"
+api_new="$api_repo@$new_digest"
+client_new="$client_repo@$new_digest"
+api_env_new="DEPLOYMENT_VERSION=$new_version,FCC_API_LOG_LEVEL=info,MONGOHQ_URL=secret-value"
+fake=""
+
+run_deploy() {
+  : >"$log"
+  rm -f "$log.args" "$log.updated"
+  # shellcheck disable=SC2086
+  env -i PATH="$work/dbin:/usr/bin:/bin" FAKE_LOG="$log" \
+    FAKE_IMAGE="$api_running" \
+    FAKE_ENV="DEPLOYMENT_VERSION=$old_version,FCC_API_LOG_LEVEL=info,MONGOHQ_URL=secret-value" \
+    $fake sh "$here/../deploy_service.sh" "$@" >"$work/out" 2>&1
+  status=$?
+  fake=""
+}
+
+updates() { grep -c '^update$' "$log"; }
+inspects() {
+  touch "$log.args"
+  grep -c '^service inspect' "$log.args"
+}
+update_has() { grep '^service update' "$log.args" | grep -c -F -e "$1"; }
+said() { grep -c -F -e "$1" "$work/out"; }
+
+fake="FAKE_IMAGE_AFTER=$api_new"
+run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version" info "" ""
+check "deploy api exits 0" "$status" 0
+check "deploy api updates once" "$(updates)" 1
+check "deploy api waits for the rollout" "$(update_has '--detach=false')" 1
+check "deploy api forwards the registry login" "$(update_has '--with-registry-auth')" 1
+check "deploy api sets the digest" "$(update_has "--image $api_new")" 1
+check "deploy api sets the version" "$(update_has "--env-add DEPLOYMENT_VERSION=$new_version")" 1
+check "deploy api sets the log level" "$(update_has '--env-add FCC_API_LOG_LEVEL=info')" 1
+check "deploy api sets no client env" "$(update_has 'CLIENT_RELEASE')" 0
+check "deploy api runs under the default deadline" "$(grep -c '^timeout 900$' "$log")" 1
+check "deploy api prints no other env value" "$(said 'secret-value')" 0
+
+fake="FAKE_IMAGE=$client_repo:$old_version@$old_digest FAKE_IMAGE_AFTER=$client_new FAKE_ENV=CLIENT_LANG=eng"
+run_deploy stg stg-client-eng_web "$client_new" "$new_version" "" stg-release-49728691052-2 "$sha"
+check "deploy client exits 0" "$status" 0
+check "deploy client sets the release" "$(update_has '--env-add CLIENT_RELEASE=stg-release-49728691052-2')" 1
+check "deploy client sets the release sha256" "$(update_has "--env-add CLIENT_RELEASE_SHA256=$sha")" 1
+check "deploy client sets the version" "$(update_has "--env-add DEPLOYMENT_VERSION=$new_version")" 1
+check "deploy client sets no log level" "$(update_has 'FCC_API_LOG_LEVEL')" 0
+
+run_deploy stg prd-api_svc-api-alpha "$api_new" "$new_version" info "" ""
+check "staging hook refuses a production service" "$status" 1
+check "staging hook does not read a production service" "$(inspects)" 0
+
+run_deploy prd prd-news_svc-eng "$api_new" "$new_version" info "" ""
+check "deploy refuses a service of another stack" "$status" 1
+check "deploy refuses another stack before any docker call" "$(inspects)" 0
+
+run_deploy dev dev-api_svc-api-alpha "$api_new" "$new_version" info "" ""
+check "deploy refuses an unknown environment" "$status" 1
+
+run_deploy prd prd-api_svc-api-alpha "registry.example.com/fcc/org/learn-api@$new_digest" "$new_version" info "" ""
+check "deploy refuses another registry" "$status" 1
+check "deploy refuses another registry without an update" "$(updates)" 0
+
+refused() {
+  check "$1 exits 1" "$status" 1
+  check "$1 does not update" "$(updates)" 0
+  check "$1 says why" "$(said "refused: $2")" 1
+}
+
+run_deploy prd prd-api_svc-api-alpha "$client_repo@$new_digest" "$new_version" info "" ""
+refused "deploy refuses another repository" "$client_repo is not the repository"
+
+run_deploy prd prd-api_svc-api-alpha "$api_repo:latest" "$new_version" info "" ""
+refused "deploy refuses a tag in place of a digest" "the image must be"
+
+run_deploy prd prd-api_svc-api-alpha "$api_new" "" info "" ""
+refused "deploy refuses an empty version" "the version must be"
+
+run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version" "" "" ""
+refused "deploy api refuses an empty log level" "the log level must be"
+
+run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version" trace "" ""
+refused "deploy api refuses a log level out of the list" "the log level must be"
+
+run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version" info prd-release-1-1 "$sha"
+refused "deploy api refuses a client release" "a release is for a client service"
+
+client_fake="FAKE_IMAGE=$client_repo:$old_version@$old_digest"
+
+fake=$client_fake
+run_deploy stg stg-client-eng_web "$client_new" "$new_version" debug stg-release-1-1 "$sha"
+refused "deploy client refuses a log level" "a log level is for an api service"
+
+fake=$client_fake
+run_deploy stg stg-client-eng_web "$client_new" "$new_version" "" prd-release-1-1 "$sha"
+refused "deploy client refuses a release of the other environment" "the release must be stg-release"
+
+fake=$client_fake
+run_deploy stg stg-client-eng_web "$client_new" "$new_version" "" stg-release-1-1 ""
+refused "deploy client refuses an empty sha256" "the release sha256 must be"
+
+for svc in stg-api_svc-api-alphax xstg-api_svc-api-alpha stg-client-engx_web; do
+  run_deploy stg "$svc" "$api_new" "$new_version" info "" ""
+  refused "deploy refuses the near miss $svc" "$svc is not a stg"
+done
+
+run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version" infox "" ""
+refused "deploy api refuses a log level with a suffix" "the log level must be"
+
+fake=$client_fake
+run_deploy stg stg-client-eng_web "$client_new" "$new_version" "" stg-release-1-1x "$sha"
+refused "deploy client refuses a release with a suffix" "the release must be stg-release"
+
+fake=$client_fake
+run_deploy stg stg-client-eng_web "$client_new" "$new_version" "" stg-release-1-1 "${sha}c"
+refused "deploy client refuses a sha256 of 65 characters" "the release sha256 must be"
+
+run_deploy prd --force "$api_new" "$new_version" info "" ""
+refused "deploy refuses an option as the service" "--force is not a prd"
+
+run_deploy prd prd-api_svc-api-alpha "$api_new;rm" "$new_version" info "" ""
+refused "deploy refuses a shell character in the image" "the image must be"
+
+run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version
+--force" info "" ""
+refused "deploy refuses a newline in a value" "the version must be"
+
+fake="FAKE_INSPECT_ERR=Error:_no_such_service:_prd-api_svc-api-alpha"
+run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version" info "" ""
+check "missing service exits 1" "$status" 1
+check "missing service names the stack deploy runbook" "$(said 'run the stack deploy runbook')" 1
+check "missing service does not update" "$(updates)" 0
+
+fake="FAKE_INSPECT_ERR=permission_denied_while_trying_to_connect"
+run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version" info "" ""
+check "docker error exits 1" "$status" 1
+check "docker error prints the error" "$(said 'permission denied while trying to connect')" 1
+check "docker error does not name the runbook" "$(said 'runbook')" 0
+
+fake="FAKE_STATE_AFTER=rollback_completed FAKE_MESSAGE=rollback_completed"
+run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version" info "" ""
+check "rolled-back update exits 1" "$status" 1
+check "rolled-back update names the state" "$(said 'rollback_completed')" 1
+
+fake="FAKE_STATE_AFTER=paused FAKE_IMAGE_AFTER=$api_new"
+run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version" info "" ""
+check "paused update exits 1" "$status" 1
+
+fake="FAKE_STATE_AFTER=completed"
+run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version" info "" ""
+check "completed update with the old image exits 1" "$status" 1
+
+fake="FAKE_UPDATE_RC=1"
+run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version" info "" ""
+check "failed update command exits 1" "$status" 1
+
+fake="FAKE_TIMEOUT_RC=143 DEPLOY_DEADLINE=30"
+run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version" info "" ""
+check "deadline exits 2" "$status" 2
+check "deadline uses DEPLOY_DEADLINE" "$(grep -c '^timeout 30$' "$log")" 1
+check "deadline says the result is unknown" "$(said 'result unknown after 30 s')" 1
+
+fake="FAKE_TIMEOUT_RC=124"
+run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version" info "" ""
+check "deadline exit 124 also exits 2" "$status" 2
+
+for state in "" completed; do
+  fake="FAKE_IMAGE=$api_new FAKE_ENV=$api_env_new FAKE_STATE=$state"
+  run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version" info "" ""
+  check "same request in state [$state] exits 0" "$status" 0
+  check "same request in state [$state] does not update" "$(updates)" 0
+  check "same request in state [$state] says already running" "$(said 'already running')" 1
+  check "same request in state [$state] prints no other env value" "$(said 'secret-value')" 0
+done
+
+for state in updating rollback_started; do
+  fake="FAKE_IMAGE=$api_new FAKE_ENV=$api_env_new FAKE_STATE=$state"
+  run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version" info "" ""
+  check "same request in state $state exits 2" "$status" 2
+  check "same request in state $state does not update" "$(updates)" 0
+done
+
+for state in rollback_completed paused; do
+  fake="FAKE_IMAGE=$api_new FAKE_ENV=$api_env_new FAKE_STATE=$state"
+  run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version" info "" ""
+  check "same request in state $state exits 1" "$status" 1
+done
+
+fake="FAKE_IMAGE=$api_new FAKE_ENV=$api_env_new FAKE_IMAGE_AFTER=$api_new"
+run_deploy prd prd-api_svc-api-alpha "$api_new" "$new_version" debug "" ""
+check "same image with a new log level updates" "$(updates)" 1
+check "same image with a new log level exits 0" "$status" 0
+
 if [ "$failures" -gt 0 ]; then
   printf '%s check(s) failed\n' "$failures"
   exit 1

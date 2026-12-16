@@ -46,8 +46,8 @@ ssh freecodecamp@ops-vm-swarm-mgr-1 docker node inspect --format '{{json .Spec.L
 ### Deploy the Stacks
 
 - [oncall](docker-swarm-oncall.md#deployment), [News](docker-swarm-news.md) and [Socrates](docker-swarm-socrates.md#deployment): from the CLI.
-- [API](docker-swarm-api.md): from the `deploy-api.yml` workflow in `freeCodeCamp/freeCodeCamp`.
-- Clients: each language deploys `docker/swarm/stacks/client/stack-client.yml` as the stack `<env>-client-<lang>`, with 1 task on each `web` node. Each language job of the `deploy-client.yml` workflow in `freeCodeCamp/freeCodeCamp` uploads the release to R2, then deploys its stack. In the housekeeping window (Wed and Sat, 00:00-06:00 UTC), the job stops before the stack deploy; run the workflow again after 06:00 UTC.
+- [API](docker-swarm-api.md): a new image from the `deploy-api.yml` workflow in `freeCodeCamp/freeCodeCamp`; a secret or stack-file change from the CLI.
+- Clients: each language runs `docker/swarm/stacks/client/stack-client.yml` as the stack `<env>-client-<lang>`, with 1 task on each `web` node. Each language job of the `deploy-client.yml` workflow in `freeCodeCamp/freeCodeCamp` uploads the release to R2. Then it updates the stack in one of two ways: a workflow that calls the [deploy hook](docker-swarm-oncall.md#deploy-hooks) updates the `web` service, and a workflow that has no hook call runs `docker stack deploy` on the manager over Tailscale SSH. In the housekeeping window (Wed and Sat, 00:00-06:00 UTC), the job stops before the update; run the workflow again after 06:00 UTC. A secret or stack-file change needs a [stack deploy from the CLI](#deploy-a-client-stack-from-the-cli).
 
 The client stack reads these variables:
 
@@ -63,9 +63,56 @@ The client stack reads these variables:
 
 A client task pulls its release from R2 when it starts. The health check start period is 300 s: 12 times the English pull on a staging host (16 s), for 12 pulls on one node, and not less than 300 s. The updates are stop-first with parallelism 1, because each node holds 1 task on a host port. 2 of 3 tasks serve during each step.
 
-Each line of a client task log has the field `attrs.CLIENT_LANG`, the language code. In VictoriaLogs, find the logs of one language with `role:web attrs.CLIENT_LANG:kor`. The deploy reads the stack file from the manager's `~/infra` checkout, and nothing updates that checkout on its own. After a merge, pull it on the manager with `git -C ~/infra pull --ff-only`. A task gets the field at the first deploy after the pull.
+Each line of a client task log has the field `attrs.CLIENT_LANG`, the language code. In VictoriaLogs, find the logs of one language with `role:web attrs.CLIENT_LANG:kor`. A stack deploy from the CLI reads the stack file from your checkout of this repository. A workflow that deploys over SSH reads it from the manager's `~/infra` checkout, and nothing updates that checkout on its own. After a merge, pull it on the manager with `git -C ~/infra pull --ff-only`. A hook call reads no stack file.
 
 Each stack's default network sets the MTU option to 1450, the VPC MTU. Docker subtracts 50 bytes for VXLAN, so containers get MTU 1400. `docker stack deploy` does not change an existing network, so the new MTU takes effect only after the stack's network is re-created (`docker stack rm`, then deploy).
+
+### Deploy a Client Stack from the CLI
+
+The deploy hook does not change secrets or the stack file. For these changes, deploy the stack of each language from the CLI. The block reads the image, the version and the release from the running service, so the deploy keeps them. It reads the R2 read token from 1Password.
+
+Start Tailscale. Sign in to 1Password. Log Docker in to the registry once, as for [Socrates](docker-swarm-socrates.md#deployment):
+
+```bash
+doctl --context primary registry login --read-only --never-expire
+```
+
+Then run the block from the repository root. Use `stg` or `prd` in `env`, and `Stg` or `Prd` in `Env`. Set `lang` to the language code. Deploy `stg` first.
+
+```bash
+env=stg Env=Stg lang=eng
+cd docker/swarm/stacks/client
+(
+  set -eu
+  svc="$env-client-${lang}_web"
+  image=$(docker --context vultr service inspect "$svc" --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}')
+  running=$(docker --context vultr service inspect "$svc" \
+    --format '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' |
+    grep -E '^(DEPLOYMENT_VERSION|CLIENT_RELEASE|CLIENT_RELEASE_SHA256)=')
+  while IFS= read -r line; do export "$line"; done <<< "$running"
+  item="op://Service-Automation/R2-User-Token-$Env-Client-Releases-Read"
+  CLIENT_R2_ENDPOINT=$(op read "$item/Endpoint")
+  CLIENT_R2_ACCESS_KEY_ID=$(op read "$item/Access Key ID")
+  CLIENT_R2_SECRET_ACCESS_KEY=$(op read "$item/Secret Access Key")
+  CLIENT_PORT=$(yq -e ".vultr_maps_web_ports.$lang" ../../../../ansible/vars/vultr-maps.yml)
+  path=${image%%/learn-client*}
+  DEPLOYMENT_TLD=${path##*/} DOCKER_REGISTRY=${path%/*}
+  CLIENT_ENV=$env CLIENT_LANG=$lang CLIENT_BUCKET="$env-client-releases"
+  export CLIENT_R2_ENDPOINT CLIENT_R2_ACCESS_KEY_ID CLIENT_R2_SECRET_ACCESS_KEY CLIENT_PORT \
+    DEPLOYMENT_TLD DOCKER_REGISTRY CLIENT_ENV CLIENT_LANG CLIENT_BUCKET
+  docker --context vultr stack deploy --with-registry-auth \
+    -c stack-client.yml "$env-client-$lang"
+)
+cd -
+```
+
+If the service has no `DEPLOYMENT_VERSION`, the image line holds the tag: `learn-client:<tag>@sha256:...`. Export `DEPLOYMENT_VERSION` with that tag before the deploy.
+
+If the stack does not exist, for example on a new manager, the `docker service inspect` commands fail. Set the values by hand:
+
+- `DOCKER_REGISTRY` to `registry.digitalocean.com/<registry name>`, and `DEPLOYMENT_TLD` to `dev` for `stg` or `org` for `prd`.
+- `DEPLOYMENT_VERSION` to the newest tag that `doctl --context primary registry repository list-tags <dev|org>/learn-client` shows.
+- `CLIENT_RELEASE` and `CLIENT_RELEASE_SHA256` to the release of the last client deploy. The summary of the last `deploy-client.yml` run shows the R2 object and its sha256 for each language.
 
 ### Rotate the Client R2 Read Token
 
@@ -112,7 +159,7 @@ Do not use **Roll** on the old token. Roll stops the old token at once, before t
    read -rs TOKEN_VALUE && printf '%s' "$TOKEN_VALUE" | shasum -a 256 | cut -d ' ' -f 1 | tr -d '\n' | pbcopy && unset TOKEN_VALUE
    ```
 
-4. Set each GitHub secret. `gh` asks for the value at a hidden prompt. Then clear the clipboard:
+4. If the GitHub environment `<env>-clients` has the secrets below, set each one. If you do not, a workflow deploy that uses them restores the old token. `gh` asks for the value at a hidden prompt. Then clear the clipboard:
 
    ```shell
    gh secret set CLIENT_R2_READ_ACCESS_KEY_ID --repo freeCodeCamp/freeCodeCamp --env <env>-clients
@@ -120,13 +167,7 @@ Do not use **Roll** on the old token. Roll stops the old token at once, before t
    printf '' | pbcopy
    ```
 
-5. Deploy all languages outside the housekeeping window. Use `main` for staging and `prod-current` for production:
-
-   ```shell
-   gh workflow run deploy-client.yml --repo freeCodeCamp/freeCodeCamp --ref <main|prod-current> -f target_language=all
-   ```
-
-   Make sure that all 12 language jobs pass. On the manager, make sure that each stack updated after the run started:
+5. Deploy the stack of each of the 12 languages with [Deploy a Client Stack from the CLI](#deploy-a-client-stack-from-the-cli). The block reads the new token from 1Password. Then make sure that each stack updated after you started:
 
    ```shell
    docker service inspect --format '{{.UpdatedAt}}' <env>-client-<lang>_web
