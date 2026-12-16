@@ -11,6 +11,8 @@ release_sha256=${7:-}
 
 deadline=${DEPLOY_DEADLINE:-900}
 case "$deadline" in '' | *[!0-9]*) deadline=900 ;; esac
+poll=${DEPLOY_POLL:-2}
+case "$poll" in '' | *[!0-9]*) poll=2 ;; esac
 
 nl='
 '
@@ -111,6 +113,7 @@ if [ "$same" = yes ]; then
 fi
 
 echo "updating $service to $image, version $version"
+start=$(date +%s)
 timeout "$deadline" docker service update --detach=false --quiet --with-registry-auth \
   --image "$image" "$@" "$service" >/dev/null
 rc=$?
@@ -127,6 +130,14 @@ case "$rc" in
 esac
 
 now=$(state) || exit 1
+while [ "$now" = updating ] && [ $(($(date +%s) - start)) -lt "$deadline" ]; do
+  sleep "$poll"
+  now=$(state) || exit 1
+done
+if [ "$now" = updating ]; then
+  echo "result unknown after $deadline s; read docker service inspect $service"
+  exit 2
+fi
 after=$(field '{{.Spec.TaskTemplate.ContainerSpec.Image}}') || exit 1
 if [ "$now" = completed ] && [ "${after##*@}" = "${image##*@}" ]; then
   echo "deployed $image to $service"
