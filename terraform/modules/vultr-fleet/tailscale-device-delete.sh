@@ -9,7 +9,7 @@ host=${1:?usage: tailscale-device-delete.sh <hostname>}
 : "${TAILSCALE_DEVICES_OAUTH_CLIENT_SECRET:?TAILSCALE_DEVICES_OAUTH_CLIENT_SECRET is not set}"
 
 api=https://api.tailscale.com/api/v2
-tag=tag:added-by-ops
+tags=(tag:added-by-ops tag:server)
 
 token=$(printf 'client_id=%s&client_secret=%s' \
   "$TAILSCALE_DEVICES_OAUTH_CLIENT_ID" "$TAILSCALE_DEVICES_OAUTH_CLIENT_SECRET" |
@@ -19,15 +19,17 @@ auth() {
   printf 'Authorization: Bearer %s\n' "$token"
 }
 
-ids=$(auth | curl -fsS -H @- "$api/tailnet/-/devices?tags=$tag" |
-  jq -r --arg h "$host" '
-    .devices[]
+ids=$(for tag in "${tags[@]}"; do
+  auth | curl -fsS -H @- "$api/tailnet/-/devices?tags=$tag" || exit 1
+done | jq -rs --arg h "$host" '
+    [.[].devices[]]
+    | unique_by(.nodeId)[]
     | select(.hostname == $h
         or ((.name | split(".")[0]) | test("^" + $h + "(-[0-9]+)?$")))
     | "\(.nodeId) \(.name)"')
 
 if [ -z "$ids" ]; then
-  printf 'tailscale: no %s device for %s\n' "$tag" "$host"
+  printf 'tailscale: no %s device for %s\n' "${tags[*]}" "$host"
   exit 0
 fi
 
