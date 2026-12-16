@@ -47,7 +47,7 @@
         update_cache: true
         cache_valid_time: 3600
 
-    - name: Clone the infra repository that the deploy workflows read
+    - name: Clone the infra repository on the manager
       ansible.builtin.git:
         repo: https://github.com/freeCodeCamp/infra.git
         dest: "{{ manager_home }}/infra"
@@ -56,7 +56,7 @@
       become: true
       become_user: "{{ manager_user }}"
 
-    - name: Link the Swarm config path that the deploy workflows read
+    - name: Link the Swarm config path on the manager
       ansible.builtin.file:
         src: "{{ manager_home }}/infra/docker/swarm"
         dest: "{{ manager_home }}/docker-swarm-config"

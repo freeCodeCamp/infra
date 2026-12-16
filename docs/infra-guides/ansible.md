@@ -150,9 +150,11 @@ The upstream `client-<lang>` of each language names the 3 web nodes of the tier 
 
 1. Add its port to `vultr_maps_web_ports`. The key is the short code of the language, such as `eng`.
 2. Render, encrypt and apply the map as in steps 5 to 7 of [Configure a Vultr Environment](#configure-a-vultr-environment).
-3. Add the language to `languageMap` in the `Setup Matrix` step of `deploy-client.yml` in `freeCodeCamp/freeCodeCamp`. The value is the short code of step 1.
+3. Add the language to `languageMap` in the `Setup Matrix` step of `deploy-client.yml` in `freeCodeCamp/freeCodeCamp`. The value is the short code of step 1. Also add it to the `target_language` options of the same file.
 4. Add a location for the language in `freeCodeCamp/nginx-config`.
-5. After the merge, run `git -C ~/infra pull --ff-only` on the Swarm manager. The deploy reads the port from that checkout.
+5. After the merge, do these steps in each environment. The deploy workflow cannot create a stack.
+   1. Run `deploy-client.yml` for the language. The run uploads the release to R2. Its hook step fails, because the stack does not exist.
+   2. Create the stack with [Deploy a Client Stack from the CLI](docker-swarm.md#deploy-a-client-stack-from-the-cli). Set the values by hand. Use the sha256 from the "R2 release" summary of that run. The release is the file name in its `object` line, without `.tar.gz`, for example `stg-release-<run id>-<attempt>`.
 
 ### Private Network Input
 

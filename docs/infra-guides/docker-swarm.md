@@ -47,7 +47,7 @@ ssh freecodecamp@ops-vm-swarm-mgr-1 docker node inspect --format '{{json .Spec.L
 
 - [oncall](docker-swarm-oncall.md#deployment), [News](docker-swarm-news.md) and [Socrates](docker-swarm-socrates.md#deployment): from the CLI.
 - [API](docker-swarm-api.md): a new image from the `deploy-api.yml` workflow in `freeCodeCamp/freeCodeCamp`; a secret or stack-file change from the CLI.
-- Clients: each language runs `docker/swarm/stacks/client/stack-client.yml` as the stack `<env>-client-<lang>`, with 1 task on each `web` node. Each language job of the `deploy-client.yml` workflow in `freeCodeCamp/freeCodeCamp` uploads the release to R2. Then it updates the stack in one of two ways: a workflow that calls the [deploy hook](docker-swarm-oncall.md#deploy-hooks) updates the `web` service, and a workflow that has no hook call runs `docker stack deploy` on the manager over Tailscale SSH. In the housekeeping window (Wed and Sat, 00:00-06:00 UTC), the job stops before the update; run the workflow again after 06:00 UTC. A secret or stack-file change needs a [stack deploy from the CLI](#deploy-a-client-stack-from-the-cli).
+- Clients: each language runs `docker/swarm/stacks/client/stack-client.yml` as the stack `<env>-client-<lang>`, with 1 task on each `web` node. Each language job of the `deploy-client.yml` workflow in `freeCodeCamp/freeCodeCamp` uploads the release to R2. Then it calls the [deploy hook](docker-swarm-oncall.md#deploy-hooks), which updates the `web` service. In the housekeeping window (Wed and Sat, 00:00-06:00 UTC), the job stops before the update; run the workflow again after 06:00 UTC. A secret or stack-file change needs a [stack deploy from the CLI](#deploy-a-client-stack-from-the-cli).
 
 The client stack reads these variables:
 
@@ -63,7 +63,7 @@ The client stack reads these variables:
 
 A client task pulls its release from R2 when it starts. The health check start period is 300 s: 12 times the English pull on a staging host (16 s), for 12 pulls on one node, and not less than 300 s. The updates are stop-first with parallelism 1, because each node holds 1 task on a host port. 2 of 3 tasks serve during each step.
 
-Each line of a client task log has the field `attrs.CLIENT_LANG`, the language code. In VictoriaLogs, find the logs of one language with `role:web attrs.CLIENT_LANG:kor`. A stack deploy from the CLI reads the stack file from your checkout of this repository. A workflow that deploys over SSH reads it from the manager's `~/infra` checkout, and nothing updates that checkout on its own. After a merge, pull it on the manager with `git -C ~/infra pull --ff-only`. A hook call reads no stack file.
+Each line of a client task log has the field `attrs.CLIENT_LANG`, the language code. In VictoriaLogs, find the logs of one language with `role:web attrs.CLIENT_LANG:kor`. A stack deploy from the CLI reads the stack file from your checkout of this repository. A hook call reads no stack file.
 
 Each stack's default network sets the MTU option to 1450, the VPC MTU. Docker subtracts 50 bytes for VXLAN, so containers get MTU 1400. `docker stack deploy` does not change an existing network, so the new MTU takes effect only after the stack's network is re-created (`docker stack rm`, then deploy).
 
@@ -118,17 +118,16 @@ If the stack does not exist, for example on a new manager, the `docker service i
 
 The client tasks read the bucket `<env>-client-releases` with a Cloudflare user token. Each environment has its own token.
 
-| Place                                                             | Name                                                                                                 |
-| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| 1Password, vault Service-Automation                               | `R2-User-Token-<Env>-Client-Releases-Read` (Access Key ID, Secret Access Key, Token value, Endpoint) |
-| GitHub environment `<env>-clients` of `freeCodeCamp/freeCodeCamp` | `CLIENT_R2_READ_ACCESS_KEY_ID`, `CLIENT_R2_READ_SECRET_ACCESS_KEY`                                   |
-| The client stack                                                  | `CLIENT_R2_ACCESS_KEY_ID`, `CLIENT_R2_SECRET_ACCESS_KEY`                                             |
+| Place                               | Name                                                                                                 |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 1Password, vault Service-Automation | `R2-User-Token-<Env>-Client-Releases-Read` (Access Key ID, Secret Access Key, Token value, Endpoint) |
+| The client stack                    | `CLIENT_R2_ACCESS_KEY_ID`, `CLIENT_R2_SECRET_ACCESS_KEY`                                             |
 
 Rotate the token when it leaks, and when a person with Docker access on the manager leaves. `docker service inspect` shows the token. Also rotate it before the owner of the token leaves the Cloudflare account. A user token stops when its user is removed from the account ([R2 API tokens](https://developers.cloudflare.com/r2/api/tokens/)).
 
 Do not use **Roll** on the old token. Roll stops the old token at once, before the stacks have the new token.
 
-1. Read the ID of the old token with `cf user tokens list`. Keep it for step 6. The new token has the same name.
+1. Read the ID of the old token with `cf user tokens list`. Keep it for step 5. The new token has the same name.
 2. Write a policy file. It is a JSON array with one policy:
 
    ```json
@@ -159,21 +158,15 @@ Do not use **Roll** on the old token. Roll stops the old token at once, before t
    read -rs TOKEN_VALUE && printf '%s' "$TOKEN_VALUE" | shasum -a 256 | cut -d ' ' -f 1 | tr -d '\n' | pbcopy && unset TOKEN_VALUE
    ```
 
-4. If the GitHub environment `<env>-clients` has the secrets below, set each one. If you do not, a workflow deploy that uses them restores the old token. `gh` asks for the value at a hidden prompt. Then clear the clipboard:
+   Paste the hash in the item. Then clear the clipboard with `printf '' | pbcopy`.
 
-   ```shell
-   gh secret set CLIENT_R2_READ_ACCESS_KEY_ID --repo freeCodeCamp/freeCodeCamp --env <env>-clients
-   gh secret set CLIENT_R2_READ_SECRET_ACCESS_KEY --repo freeCodeCamp/freeCodeCamp --env <env>-clients
-   printf '' | pbcopy
-   ```
-
-5. Deploy the stack of each of the 12 languages with [Deploy a Client Stack from the CLI](#deploy-a-client-stack-from-the-cli). The block reads the new token from 1Password. Then make sure that each stack updated after you started:
+4. Deploy the stack of each of the 12 languages with [Deploy a Client Stack from the CLI](#deploy-a-client-stack-from-the-cli). The block reads the new token from 1Password. Then make sure that each stack updated after you started:
 
    ```shell
    docker service inspect --format '{{.UpdatedAt}}' <env>-client-<lang>_web
    ```
 
-6. Do not delete the old token while you can need `docker service rollback`. The previous spec of each service holds the old token. After the delete, a rollback works only when the release is still on the node's volume. Delete the old token with the ID from step 1:
+5. Do not delete the old token while you can need `docker service rollback`. The previous spec of each service holds the old token. After the delete, a rollback works only when the release is still on the node's volume. Delete the old token with the ID from step 1:
 
    ```shell
    cf user tokens delete <old token id>

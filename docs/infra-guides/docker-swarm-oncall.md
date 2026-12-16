@@ -344,7 +344,7 @@ The hook waits for Gantry and returns its real result. The Gantry job runs with 
 
 ## Deploy Hooks
 
-The hooks `/hooks/deploy-stg` and `/hooks/deploy-prd` are for the deploy workflows of `freeCodeCamp/freeCodeCamp`. Each call updates one API or client service to an exact image digest. `deploy_service.sh` runs `docker service update` on the manager, so a workflow that calls a hook needs no SSH. A workflow that has no hook call deploys over Tailscale SSH.
+The hooks `/hooks/deploy-stg` and `/hooks/deploy-prd` are for the deploy workflows of `freeCodeCamp/freeCodeCamp`. Each call updates one API or client service to an exact image digest. `deploy_service.sh` runs `docker service update` on the manager, so the workflows need no SSH.
 
 Each hook takes its environment from `hooks.json`, not from the request. The header `X-Webhook-Secret` must match `DEPLOY_STG_SECRET` or `DEPLOY_PRD_SECRET`. The JSON body has these fields:
 

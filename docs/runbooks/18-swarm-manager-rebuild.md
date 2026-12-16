@@ -67,7 +67,7 @@ ansible-playbook -i inventory/vultr.yml -i inventory/constructed.yml play-tailsc
 ansible-playbook -i inventory/vultr.yml -i inventory/constructed.yml play-tailscale--1a-up.yml -e variable_host=ops_swarm_mgr -e variable_ssh=true -e variable_tags=tag:added-by-ops,tag:deployment-tgt
 ```
 
-Keep `variable_ssh=true`. The `vultr` Docker context reaches the manager through Tailscale SSH, and so does a deploy workflow that has no hook call. This play also removes the webhook Service from the manager. Step 7 adds it again, so do not skip step 7.
+Keep `variable_ssh=true`. The `vultr` Docker context reaches the manager through Tailscale SSH. This play also removes the webhook Service from the manager. Step 7 adds it again, so do not skip step 7.
 
 ## 6. Form the new Swarm
 
@@ -112,10 +112,10 @@ Deploy each stack by its guide.
 - `oncall`: [docker-swarm-oncall.md](../infra-guides/docker-swarm-oncall.md), section Deployment. Do step 4 (the Chat webhook secrets) before the deploy.
 - `stg-news`, `prd-news`: [docker-swarm-news.md](../infra-guides/docker-swarm-news.md).
 - `stg-socrates`, `prd-socrates`: [docker-swarm-socrates.md](../infra-guides/docker-swarm-socrates.md).
-- `stg-api`, `prd-api`: if `deploy-api.yml` in `freeCodeCamp/freeCodeCamp` deploys over SSH, run it for each environment. Else use [docker-swarm-api.md](../infra-guides/docker-swarm-api.md), section Change a Secret or the Stack File, with the newest image tag.
-- `stg-client-<lang>`, `prd-client-<lang>`: if `deploy-client.yml` deploys over SSH, run it for each environment with `target_language` `all`, not on Wed or Sat between 00:00 and 06:00 UTC. Else use [docker-swarm.md](../infra-guides/docker-swarm.md), section Deploy a Client Stack from the CLI, for each language, with the release of the last deploy.
+- `stg-api`, `prd-api`: use [docker-swarm-api.md](../infra-guides/docker-swarm-api.md), section Change a Secret or the Stack File, with the newest image tag.
+- `stg-client-<lang>`, `prd-client-<lang>`: use [docker-swarm.md](../infra-guides/docker-swarm.md), section Deploy a Client Stack from the CLI, for each language, with the release of the last deploy.
 
-A workflow that calls the deploy hook cannot create a stack.
+The deploy workflows cannot create a stack.
 
 Check that each service has its replicas:
 
