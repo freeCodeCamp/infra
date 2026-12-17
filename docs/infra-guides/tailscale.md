@@ -9,7 +9,7 @@ On Vultr, these plays join the VMs to the tailnet. Public SSH (key-only) stays o
 
 ## Fleet Join
 
-The fleet join reads the field `credential` of the 1Password item `Tailscale-OAuth-Client-server-join` in the vault `Service-Automation`. The item holds the secret of an OAuth client with the scope `auth_keys` and the tag `tag:server`. Sign in to `op` on `freecodecamp.1password.com` before you run the play. If the item is missing, the base play stops at the join, after every role.
+The fleet join reads the field `credential` of the 1Password item `Tailscale-OAuth-Client-server-join` in the vault `Service-Automation`. The item holds the secret of an OAuth client with the scope `auth_keys` and the tag `tag:server`. Unlock the 1Password app before you run the play. `op` reads the item through the app. If the app is locked, or if you do not approve its prompt, the play stops with `Unable to sign in to 1Password`. If the item is missing, the base play stops at the join, after every role.
 
 The play skips the join on a VM that is on the tailnet. Then it checks that the VM is online with only `tag:server`, with Tailscale SSH and Tailscale DNS off. If the check fails on a VM:
 
