@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
   cat >&2 <<'EOF'
-First sign in to op (freecodecamp.1password.com), then join the tailnet,
+First unlock the 1Password app (freecodecamp.1password.com), then join the tailnet,
 from ansible/ (again after each re-create):
   ansible-playbook -i inventory/vultr.yml -i inventory/constructed.yml \
     play-tailscale--1b-server-join.yml -e variable_host=tst_pxy:tst_mgr:tst_wkr

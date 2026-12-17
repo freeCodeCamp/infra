@@ -103,7 +103,7 @@ The Algolia, GrowthBook, Patreon, PayPal and Stripe values are public client key
 
 The deploy hook does not change secrets or the stack file. For these changes, deploy the stack of each language from the CLI. The block reads the image, the version and the release from the running service, so the deploy keeps them. It reads the R2 read token from 1Password.
 
-Start Tailscale. Sign in to 1Password. Log Docker in to the registry once, as for [Socrates](docker-swarm-socrates.md#deployment):
+Start Tailscale. Unlock the 1Password app. Log Docker in to the registry once, as for [Socrates](docker-swarm-socrates.md#deployment):
 
 ```bash
 doctl --context primary registry login --read-only --never-expire
