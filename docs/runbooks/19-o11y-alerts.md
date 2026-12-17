@@ -25,9 +25,17 @@ Run every command from the repo root unless the step says otherwise.
 - Your shell is on the tailnet.
 - `k3s/ops-o11y-vultr/.kubeconfig.yaml` exists.
 
-## Reach a host that is not on the tailnet
+## Reach a fleet VM
 
-The `pxy`, `api`, `soc`, `nws` and `web` VMs are not on the tailnet, so `ssh freecodecamp@<instance>` does not find them. Connect through the Swarm manager to the VPC address of the VM. The steps in each alert section below then work with this `ssh` command.
+The `pxy`, `api`, `soc`, `nws` and `web` VMs are on the tailnet as `tag:server`. Connect with the `instance` label of the alert:
+
+```sh
+ssh freecodecamp@<instance> uptime
+```
+
+The output starts with the VM uptime. The steps in each alert section below use this `ssh` command.
+
+If the VM is not on the tailnet, connect through the Swarm manager to the VPC address of the VM:
 
 1. Get the VPC address of the VM. Use the `instance` label of the alert. From `ansible/`, with `VULTR_API_KEY` set:
 
@@ -130,7 +138,7 @@ A host does not send metrics for about 5 minutes. The alert does not cover the N
 - The host has sent metrics in the last day, but not in the last 2 minutes. Fluent Bit on the host reads the node exporter and sends the metrics. If Fluent Bit stops, this alert fires.
 - A destroyed or rebuilt Vultr VM alerts until it sends again or until it has been gone for 1 day. Silence the alert for that `instance` before you destroy the VM. A tst VM needs no silence; see [See the alerts that fire](#see-the-alerts-that-fire).
 
-1. Connect to the host. Use the `instance` label of the alert. For a `pxy`, `api`, `soc`, `nws` or `web` VM, use `ssh -J` as in [Reach a host that is not on the tailnet](#reach-a-host-that-is-not-on-the-tailnet), here and in each step below:
+1. Connect to the host. Use the `instance` label of the alert. If a fleet VM is not on the tailnet, use `ssh -J` as in [Reach a fleet VM](#reach-a-fleet-vm), here and in each step below:
 
    ```sh
    ssh freecodecamp@<instance> uptime
@@ -166,7 +174,7 @@ A host does not send metrics for about 5 minutes. The alert does not cover the N
 
 An NGINX VM does not send metrics, or `nginx.service` is not active, for about 4 minutes. The rule for a missing host is the same as in [HostDown](#hostdown).
 
-1. Examine NGINX on the VM. The NGINX VMs are not on the tailnet, so use `ssh -J` as in [Reach a host that is not on the tailnet](#reach-a-host-that-is-not-on-the-tailnet), here and in the next step:
+1. Examine NGINX on the VM. If the VM is not on the tailnet, use `ssh -J` as in [Reach a fleet VM](#reach-a-fleet-vm), here and in the next step:
 
    ```sh
    ssh freecodecamp@<instance> 'sudo nginx -t; sudo systemctl status nginx'
