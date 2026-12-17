@@ -81,9 +81,6 @@ x-deploy-config: &deploy-config
     - COOKIE_DOMAIN=${COOKIE_DOMAIN:-.freecodecamp.org}
     # -- Email
     - EMAIL_PROVIDER=${EMAIL_PROVIDER:-ses}
-    - SES_REGION=${SES_REGION:-us-east-1}
-    - SES_ID=${SES_ID}
-    - SES_SECRET=${SES_SECRET}
     - SES_SMTP_HOST=${SES_SMTP_HOST:-email-smtp.us-east-1.amazonaws.com}
     - SES_SMTP_USERNAME=${SES_SMTP_USERNAME}
     - SES_SMTP_PASSWORD=${SES_SMTP_PASSWORD}
@@ -93,14 +90,14 @@ x-deploy-config: &deploy-config
     - GROWTHBOOK_FASTIFY_API_HOST=${GROWTHBOOK_FASTIFY_API_HOST}
     - GROWTHBOOK_FASTIFY_CLIENT_KEY=${GROWTHBOOK_FASTIFY_CLIENT_KEY}
     # -- Application Paths
-    - HOME_LOCATION=${HOME_LOCATION:-'https://www.freecodecamp.org'}
-    - API_LOCATION=${API_LOCATION:-'https://api.freecodecamp.org'}
+    - HOME_LOCATION=${HOME_LOCATION:?set HOME_LOCATION}
+    - API_LOCATION=${API_LOCATION:?set API_LOCATION}
     # -- Socrates
     - SOCRATES_API_KEY=${SOCRATES_API_KEY}
     - SOCRATES_ENDPOINT=${SOCRATES_ENDPOINT}
     # -- Donations
     - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY}
-    - PAYPAL_API_URL=${PAYPAL_API_URL}
+    - PAYPAL_API_URL=${PAYPAL_API_URL:?set PAYPAL_API_URL}
     - PAYPAL_CLIENT_ID=${PAYPAL_CLIENT_ID}
     - PAYPAL_CLIENT_SECRET=${PAYPAL_CLIENT_SECRET}
 
