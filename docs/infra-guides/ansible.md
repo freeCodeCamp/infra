@@ -153,7 +153,7 @@ The upstream `client-<lang>` of each language names the 3 web nodes of the tier 
 3. Add the language to `languageMap` in the `Setup Matrix` step of `deploy-client.yml` in `freeCodeCamp/freeCodeCamp`. The value is the short code of step 1. Also add it to the `target_language` options of the same file.
 4. Add a location for the language in `freeCodeCamp/nginx-config`.
 5. After the merge, do these steps in each environment. The deploy workflow cannot create a stack.
-   1. Run `deploy-client.yml` for the language. The run uploads the release to R2. Its hook step fails, because the stack does not exist.
+   1. Run `deploy-client.yml` for the language. The build job uploads the release to R2. In staging, the deploy job fails at the hook call, because the stack does not exist. In production, reject the deploy job at the approval.
    2. Create the stack with [Deploy a Client Stack from the CLI](docker-swarm.md#deploy-a-client-stack-from-the-cli). Set the values by hand. Use the sha256 from the "R2 release" summary of that run. The release is the file name in its `object` line, without `.tar.gz`, for example `stg-release-<run id>-<attempt>`.
 
 ### Private Network Input

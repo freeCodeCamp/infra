@@ -273,6 +273,7 @@ sudo chmod -R u+w /home/freecodecamp/.docker
 2. Put each new URL in its holder. Copy the URL in Chat and paste it into an editor or a prompt, never into a command line:
    - Oncall stack: `GOOGLE_CHAT_WEBHOOK` in `oncall.env.enc`. Run `sops edit --input-type dotenv --output-type dotenv ../infra-secrets/docker/oldeworld/oncall.env.enc`, then commit the file in `infra-secrets`. It becomes the secret `chat_webhook`.
    - GitHub workflows: the GitHub Actions secret `GOOGLE_CHAT_WEBHOOK` of this repository. Run `gh secret set GOOGLE_CHAT_WEBHOOK -R freeCodeCamp/infra` and paste the URL at its prompt.
+   - Deploy workflows: the GitHub Actions secret `GOOGLE_CHAT_WEBHOOK` of `freeCodeCamp/freeCodeCamp`. Run `gh secret set GOOGLE_CHAT_WEBHOOK -R freeCodeCamp/freeCodeCamp` and paste the URL at its prompt.
    - Alertmanager: the 1Password item `o11y-google-chat-webhook` (account `freecodecamp.1password.com`, vault `Infra-IaC-ESO`). Edit it in the 1Password app. calert reads it as `endpoint`.
    - Drill: the 1Password item `o11y-google-chat-drill-webhook` (same account and vault). Edit it in the 1Password app. calert reads it as `endpoint_drill`, and it becomes the secret `chat_webhook_drill`.
 3. Make External Secrets read the 1Password items now. Then restart calert, as in runbook 19. Do not restart calert before `refreshTime` shows a time after the `annotate` command:
@@ -295,6 +296,7 @@ sudo chmod -R u+w /home/freecodecamp/.docker
    - Drill: send the test alerts of runbook 19.
    - Oncall stack: the chat relay posts after the next news rollout, every 3 hours.
    - GitHub workflows: the next housekeeping report, Wed/Sat 01:30 UTC.
+   - Deploy workflows: the result card of the next API or client deploy, in staging or production.
    - Alertmanager: the next alert without the `drill` label.
 8. Delete the old webhooks in Google Chat. The old URLs stop working. After a leak, do not wait longer than the next housekeeping report.
 
