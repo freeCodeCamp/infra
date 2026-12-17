@@ -63,7 +63,7 @@ Grafana evaluates no rules and sends no notification. All alerts come from vmale
 
 - **Active notifications**, Alertmanager `Alertmanager`: the alerts that Alertmanager holds now, in groups, with the receiver of each group.
 - **Silences**: add or expire a silence in Alertmanager.
-- **Notification configuration**: the routes and receivers of Alertmanager, read-only. To change them, change `alertmanager.config` in `k3s/ops-o11y-vultr/apps/victoria-metrics/charts/victoria-metrics-k8s-stack/values.yaml`. Argo CD applies the change.
+- **Notification configuration**: the routes and receivers of Alertmanager, read-only. To change them, change `alertmanager.config` in `k3s/ops-o11y-vultr/apps/victoria-metrics/charts/victoria-metrics-k8s-stack/values.yaml`. Argo CD applies the change. For a new route, add a test row to `.github/scripts/alertmanager-routes-test.sh`. CI runs the script on each pull request.
 - **Alert rules**, source `VictoriaMetrics`: the metric rules of `vmalert-vm` and their state, read through vmselect. When `vmalert-vm` is down, the source shows an error. The log rules of `vmalert-vlogs` are not in this list.
 
 Alertmanager sends each alert with the label `env="tst"` to the receiver `blackhole`. This receiver sends nothing, so no alert of a tst VM goes to Google Chat.

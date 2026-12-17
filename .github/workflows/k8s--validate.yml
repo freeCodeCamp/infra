@@ -43,3 +43,16 @@ jobs:
             -ignore-filename-pattern '\.sample' \
             -ignore-filename-pattern '/dashboards/[^/]+\.json$' \
             k3s/
+
+  alertmanager-routes:
+    name: K8s -- Alertmanager Routes
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Test the routes of alertmanager.config
+        run: bash .github/scripts/alertmanager-routes-test.sh
