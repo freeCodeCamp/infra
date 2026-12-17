@@ -4,3 +4,12 @@ ansible/inventory/group_vars/all.yml|100\.64\.0\.0/10|Tailscale CGNAT range, gen
 ansible/roles/node-exporter/defaults/main.yml|100\.64\.0\.0/10|Tailscale CGNAT range, generic
 ansible/roles/node-exporter/tasks/configure.yml|100\.64\.0\.0/10|Tailscale CGNAT range guard, generic
 k3s/ops-o11y-vultr/cluster/coredns/coredns-custom.yaml|100\.100\.100\.100|Tailscale MagicDNS resolver, same on every tailnet
+.github/workflows/ansible--test.yml|10\.99\.0\.0/(15|2[4-6])|test VPC range of the range check, not the real range
+.github/workflows/ansible--test.yml|172\.16\.0\.0/16|private range that the range check accepts, not the real range
+.github/workflows/ansible--test.yml|192\.168\.0\.0/24|private range that the range check accepts, not the real range
+.github/workflows/ansible--test.yml|10\.0\.0\.0/8|wide private range that the range check refuses
+.github/workflows/ansible--test.yml|172\.32\.0\.0/16|public range that the range check refuses
+.github/workflows/ansible--test.yml|172\.15\.0\.0/16|public range that the range check refuses
+.github/workflows/ansible--test.yml|192\.169\.0\.0/16|public range that the range check refuses
+ansible/tests/play-test--7-inventory-groups.yml|10\.99\.0\.0/24|test VPC range of the range check, not the real range
+docs/infra-guides/ansible.md|10\.99\.0\.0/24|test VPC range of the CI tests, not the real range

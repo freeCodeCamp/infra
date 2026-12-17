@@ -78,7 +78,7 @@ jobs:
       - name: Unit Test the Constructed Inventory Groups
         run: |
           source .venv/bin/activate
-          TF_VAR_vpc_cidr=198.51.100.0/24 ansible-playbook --check -i tests/inventory/fixture.yml -i inventory/constructed.yml tests/play-test--7-inventory-groups.yml
+          TF_VAR_vpc_cidr=10.99.0.0/24 ansible-playbook --check -i tests/inventory/fixture.yml -i inventory/constructed.yml tests/play-test--7-inventory-groups.yml
 
       - name: Unit Test the Refusal of an Empty VPC Range
         run: |
@@ -88,6 +88,25 @@ jobs:
             exit 1
           fi
           grep -q 'TF_VAR_vpc_cidr is not set' <<<"$out" || { echo "$out"; exit 1; }
+
+      - name: Unit Test the Refusal of a Public or Wide VPC Range
+        run: |
+          source .venv/bin/activate
+          for cidr in 0.0.0.0/0 198.51.100.0/24 10.0.0.0/8 10.99.0.0/15 10.99.0.0/25 10.99.0.0/26 172.32.0.0/16 172.15.0.0/16 192.169.0.0/16 10.256.0.0/16 10.09.0.0/24 $'10.99.0.0/24\n'; do
+            if out=$(TF_VAR_vpc_cidr=$cidr ansible-playbook --check -i tests/inventory/fixture.yml -i inventory/constructed.yml tests/play-test--7-inventory-groups.yml 2>&1); then
+              echo "$out"
+              exit 1
+            fi
+            grep -qF "TF_VAR_vpc_cidr must be a private IPv4 range from /16 to /24, not ${cidr%$'\n'}" <<<"$out" || { echo "$out"; exit 1; }
+          done
+
+      - name: Unit Test the Acceptance of a Private VPC Range
+        run: |
+          source .venv/bin/activate
+          for cidr in 10.99.0.0/24 172.16.0.0/16 192.168.0.0/24; do
+            out=$(TF_VAR_vpc_cidr=$cidr ansible -i tests/inventory/fixture.yml -i inventory/constructed.yml prd-vm-pxy-2 -m ansible.builtin.debug -a var=vultr_vpc_cidr 2>&1) || { echo "$out"; exit 1; }
+            grep -qF "\"vultr_vpc_cidr\": \"$cidr\"" <<<"$out" || { echo "$out"; exit 1; }
+          done
 
       - name: Unit Test the Swarm Labels
         run: |
@@ -147,7 +166,7 @@ jobs:
       - name: Unit Test the Fleet Guard of the Tailnet Join Play
         run: |
           source .venv/bin/activate
-          if out=$(TF_VAR_vpc_cidr=198.51.100.0/24 ansible-playbook --check -i tests/inventory/fixture.yml -i inventory/constructed.yml -c local -e variable_host=stg-vm-api-1 -e tailscale_auth_key=x play-tailscale--1a-up.yml 2>&1); then
+          if out=$(TF_VAR_vpc_cidr=10.99.0.0/24 ansible-playbook --check -i tests/inventory/fixture.yml -i inventory/constructed.yml -c local -e variable_host=stg-vm-api-1 -e tailscale_auth_key=x play-tailscale--1a-up.yml 2>&1); then
             echo "$out"
             exit 1
           fi
@@ -158,7 +177,7 @@ jobs:
           fi
           grep -q 'Add -i inventory/constructed.yml' <<<"$out" || { echo "$out"; exit 1; }
           for fixture in fixture fixture-no-fleet; do
-            out=$(TF_VAR_vpc_cidr=198.51.100.0/24 ansible-playbook --check -i "tests/inventory/$fixture.yml" -i inventory/constructed.yml -c local -e variable_host=ops-vm-swarm-mgr-1 -e tailscale_auth_key=x play-tailscale--1a-up.yml 2>&1) || true
+            out=$(TF_VAR_vpc_cidr=10.99.0.0/24 ansible-playbook --check -i "tests/inventory/$fixture.yml" -i inventory/constructed.yml -c local -e variable_host=ops-vm-swarm-mgr-1 -e tailscale_auth_key=x play-tailscale--1a-up.yml 2>&1) || true
             if grep -q -e 'is a fleet host' -e 'Add -i inventory/constructed.yml' <<<"$out" || ! grep -q 'TASK \[Fail without an auth key\]' <<<"$out"; then
               echo "$out"
               exit 1
