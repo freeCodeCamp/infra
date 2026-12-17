@@ -58,6 +58,8 @@ Grafana evaluates no rules and sends no notification. All alerts come from vmale
 - **Notification configuration**: the routes and receivers of Alertmanager, read-only. To change them, change `alertmanager.config` in `k3s/ops-o11y-vultr/apps/victoria-metrics/charts/victoria-metrics-k8s-stack/values.yaml`. Argo CD applies the change.
 - **Alert rules**, source `VictoriaMetrics`: the metric rules of `vmalert-vm` and their state, read through vmselect. When `vmalert-vm` is down, the source shows an error. The log rules of `vmalert-vlogs` are not in this list.
 
+Alertmanager sends each alert with the label `env="tst"` to the receiver `blackhole`. This receiver sends nothing, so no alert of a tst VM goes to Google Chat.
+
 Do not add a Grafana-managed rule. Its only contact point, `empty`, sends nothing, and Grafana loses the rule when its pod starts again.
 
 To see the log rules, or the metric rules when Grafana is down, open the vmalert UI:
@@ -126,7 +128,7 @@ The test sends the metric alerts and the log alerts (`NginxHigh5xxRate`, `NginxU
 A host does not send metrics for about 5 minutes. The alert does not cover the NGINX VMs; see [NginxVmDown](#nginxvmdown).
 
 - The host has sent metrics in the last day, but not in the last 2 minutes. Fluent Bit on the host reads the node exporter and sends the metrics. If Fluent Bit stops, this alert fires.
-- A destroyed or rebuilt Vultr VM alerts until it sends again or until it has been gone for 1 day. Silence the alert for that `instance` before you destroy the VM.
+- A destroyed or rebuilt Vultr VM alerts until it sends again or until it has been gone for 1 day. Silence the alert for that `instance` before you destroy the VM. A tst VM needs no silence; see [See the alerts that fire](#see-the-alerts-that-fire).
 
 1. Connect to the host. Use the `instance` label of the alert. For a `pxy`, `api`, `soc`, `nws` or `web` VM, use `ssh -J` as in [Reach a host that is not on the tailnet](#reach-a-host-that-is-not-on-the-tailnet), here and in each step below:
 
