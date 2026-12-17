@@ -16,6 +16,8 @@ On a fresh clone, direnv adds `ansible/.venv/bin` to `PATH` only after `uv sync`
 
 Each clone and worktree has its own `.venv` and `.ansible/collections`. Run the two install commands again in each new clone or worktree, and after a pull that changes `pyproject.toml`, `uv.lock` or `requirements.yml`. A stale copy fails in the middle of a play, for example with `Failed to import the required Python library (netaddr)`.
 
+To run the code of a branch, go to the `ansible/` folder of its worktree. Use the paths of the [command form](#rules-for-every-play). Do not point `-i` or a play path into another clone or worktree. That mixes two checkouts: `ansible.cfg` and the collections come from the folder you run in. `group_vars` come from the folder of the inventory, and the play and its `roles/` come from the folder of the play.
+
 Show the groups:
 
 ```bash
