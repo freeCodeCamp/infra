@@ -19,6 +19,8 @@ Name stacks per environment (`prd-api`, `stg-api`). Deploy a new image with the 
 
 The workflow builds the image. Then it sends the image digest to the [deploy hook](docker-swarm-oncall.md#deploy-hooks), once for each service. The hook sets the image digest, `DEPLOYMENT_VERSION` and `FCC_API_LOG_LEVEL`. The other variables of the service stay as they are. The workflow cannot create a stack.
 
+The deploy job runs in the GitHub environment `<env>-api` and waits 2 minutes. In `prd-api`, a member of the team `dev-team` must also approve it. A repository admin can skip the approval. The workflow posts a Google Chat card when a production deploy waits for approval. It posts a card with the result when the run ends. The [client deploy workflow](docker-swarm.md#client-deploy-workflow) shows the approval steps.
+
 ### Change a Secret or the Stack File
 
 The hook does not change secrets or the stack file. For these changes, deploy the stack from the CLI. The variables are in `infra-secrets/docker/oldeworld/api-prd.env.enc` and `api-stg.env.enc`. `api.env.sample` beside them lists the names. Do not leave out `HOME_LOCATION` and `API_LOCATION`: `stack-api.yml` gives them the production URLs as defaults. The block sets `DEPLOYMENT_ENV` and `DEPLOYMENT_TLD` from `env`. It reads `DEPLOYMENT_VERSION` and `FCC_API_LOG_LEVEL` from the running service, so the deploy keeps the running image.

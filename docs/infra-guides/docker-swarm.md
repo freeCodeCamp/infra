@@ -16,13 +16,13 @@ docker context create vultr --docker host=ssh://freecodecamp@ops-vm-swarm-mgr-1
 
 The deploy workflows (`deploy-api.yml` and `deploy-client.yml` in `freeCodeCamp/freeCodeCamp`, `deploy-api.yml` in `freeCodeCamp/socrates`) deploy `prod-current` to production and every other branch to staging. Each GitHub environment accepts only these branches:
 
-| Environment                              | Branches                   |
-| ---------------------------------------- | -------------------------- |
-| `stg-api`, `stg-clients`, `stg-socrates` | `prod-staging`, `main`     |
-| `prd-api`, `prd-socrates`                | `prod-current`             |
-| `prd-clients`                            | `prod-current`, `hotfix-*` |
+| Environment                                                   | Branches                   |
+| ------------------------------------------------------------- | -------------------------- |
+| `stg-api`, `stg-clients`, `stg-clients-build`, `stg-socrates` | `prod-staging`, `main`     |
+| `prd-api`, `prd-clients-build`, `prd-socrates`                | `prod-current`             |
+| `prd-clients`                                                 | `prod-current`, `hotfix-*` |
 
-A `hotfix-*` branch cannot deploy to staging. To test a hotfix on staging, merge it to `prod-staging` first. Then merge it to `prod-current` and deploy production.
+A `hotfix-*` branch cannot deploy. The workflows send each branch other than `prod-current` to staging, and the staging environments do not accept `hotfix-*`. To ship a hotfix, merge it to `prod-staging` and test it on staging. Then merge it to `prod-current` and deploy production.
 
 ### Node Labels
 
@@ -47,7 +47,7 @@ ssh freecodecamp@ops-vm-swarm-mgr-1 docker node inspect --format '{{json .Spec.L
 
 - [oncall](docker-swarm-oncall.md#deployment), [News](docker-swarm-news.md) and [Socrates](docker-swarm-socrates.md#deployment): from the CLI.
 - [API](docker-swarm-api.md): a new image from the `deploy-api.yml` workflow in `freeCodeCamp/freeCodeCamp`; a secret or stack-file change from the CLI.
-- Clients: each language runs `docker/swarm/stacks/client/stack-client.yml` as the stack `<env>-client-<lang>`, with 1 task on each `web` node. Each language job of the `deploy-client.yml` workflow in `freeCodeCamp/freeCodeCamp` uploads the release to R2. Then it calls the [deploy hook](docker-swarm-oncall.md#deploy-hooks), which updates the `web` service. In the housekeeping window (Wed and Sat, 00:00-06:00 UTC), the job stops before the update; run the workflow again after 06:00 UTC. A secret or stack-file change needs a [stack deploy from the CLI](#deploy-a-client-stack-from-the-cli).
+- Clients: each language runs `docker/swarm/stacks/client/stack-client.yml` as the stack `<env>-client-<lang>`, with 1 task on each `web` node. A new release comes from the [client deploy workflow](#client-deploy-workflow). A secret or stack-file change needs a [stack deploy from the CLI](#deploy-a-client-stack-from-the-cli).
 
 The client stack reads these variables:
 
@@ -66,6 +66,38 @@ A client task pulls its release from R2 when it starts. The health check start p
 Each line of a client task log has the field `attrs.CLIENT_LANG`, the language code. In VictoriaLogs, find the logs of one language with `role:web attrs.CLIENT_LANG:kor`. A stack deploy from the CLI reads the stack file from your checkout of this repository. A hook call reads no stack file.
 
 Each stack's default network sets the MTU option to 1450, the VPC MTU. Docker subtracts 50 bytes for VXLAN, so containers get MTU 1400. `docker stack deploy` does not change an existing network, so the new MTU takes effect only after the stack's network is re-created (`docker stack rm`, then deploy).
+
+### Client Deploy Workflow
+
+The workflow `deploy-client.yml` in `freeCodeCamp/freeCodeCamp` builds and deploys the clients. Each language has one build job and one deploy job:
+
+- The build job builds the client and uploads the release to R2. It runs in the environment `<env>-clients-build`, with no approval.
+- The deploy job runs in the environment `<env>-clients`. It waits 2 minutes. In `prd-clients`, a member of the team `dev-team` must also approve it. A repository admin can skip the approval.
+- The deploy job calls the [deploy hook](docker-swarm-oncall.md#deploy-hooks), which updates the `web` service of the language.
+
+To approve a production deploy, open the run and click **Review deployments**. Select `prd-clients` (or `prd-api` for an API run), then click **Approve and deploy**. If an API run and a client run wait together, approve the API run first.
+
+A language whose build fails does not deploy. The other languages deploy. The deploy job reads the release name from a run artifact that GitHub keeps for 7 days. After 7 days, run the workflow again.
+
+In the housekeeping window (Wed and Sat, 00:00-06:00 UTC), the deploy job stops before the hook call. R2 has the release. Re-run the failed jobs after 06:00 UTC.
+
+If the run summary shows `unknown` for a service, the update can still run. Before a re-run, read its state as in [Deploy Hooks](docker-swarm-oncall.md#deploy-hooks).
+
+The workflow posts cards to Google Chat:
+
+- In production, a card when the builds end and the deploy waits for approval. The card lists each build that failed.
+- In each environment, a card with the result when the run ends.
+
+The workflow reads these secrets and variables:
+
+| Place                             | Names                                                                                                                                                                                                                            | Use                                                                                        |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Environment `<env>-clients-build` | `ALGOLIA_API_KEY`, `ALGOLIA_APP_ID`, `GROWTHBOOK_URI`, `PATREON_CLIENT_ID`, `PAYPAL_CLIENT_ID`, `STRIPE_PUBLIC_KEY`, `CLIENT_R2_ENDPOINT`, `CLIENT_R2_ACCESS_KEY_ID`, `CLIENT_R2_SECRET_ACCESS_KEY`, variable `CLIENT_R2_BUCKET` | The build job. It stops if one of them is empty.                                           |
+| Environment `<env>-clients`       | `DEPLOY_HOOK_SECRET`, `WEBHOOK_HOST`, `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`                                                                                                                                                    | The deploy job                                                                             |
+| The repository                    | `DIGITALOCEAN_ACCESS_TOKEN`, `DOCR_NAME`                                                                                                                                                                                         | The image job. The deploy job also reads `DOCR_NAME`.                                      |
+| The repository                    | `GOOGLE_CHAT_WEBHOOK`                                                                                                                                                                                                            | The Chat cards. See [Rotate a Chat Webhook](docker-swarm-oncall.md#rotate-a-chat-webhook). |
+
+The Algolia, GrowthBook, Patreon, PayPal and Stripe values are public client keys. Each vendor dashboard shows its key. The `CLIENT_R2_*` secrets of the build environment hold the write token. See [Rotate the Client R2 Write Token](#rotate-the-client-r2-write-token). `DEPLOY_HOOK_SECRET` has the same value as the secret of the hook in the [oncall stack](docker-swarm-oncall.md#deploy-hooks).
 
 ### Deploy a Client Stack from the CLI
 
@@ -167,6 +199,43 @@ Do not use **Roll** on the old token. Roll stops the old token at once, before t
    ```
 
 5. Do not delete the old token while you can need `docker service rollback`. The previous spec of each service holds the old token. After the delete, a rollback works only when the release is still on the node's volume. Delete the old token with the ID from step 1:
+
+   ```shell
+   cf user tokens delete <old token id>
+   ```
+
+### Rotate the Client R2 Write Token
+
+The build jobs upload the releases to the bucket `<env>-client-releases` with the Cloudflare user token `R2-User-Token-<Env>-Client-Releases-Write-Build`. Each environment has its own token. The secrets `CLIENT_R2_ACCESS_KEY_ID` and `CLIENT_R2_SECRET_ACCESS_KEY` of the GitHub environment `<env>-clients-build` hold it.
+
+Rotate the token when it leaks. Also rotate it before the owner of the token leaves the Cloudflare account.
+
+1. Read the ID of the old token with `cf user tokens list`. Keep it for step 5. The new token has the same name.
+2. Write a policy file as in step 2 of [Rotate the Client R2 Read Token](#rotate-the-client-r2-read-token). Use the permission group `Workers R2 Storage Bucket Item Write`. Create the token:
+
+   ```shell
+   cf user tokens create --name R2-User-Token-<Env>-Client-Releases-Write-Build --policies @<file>
+   ```
+
+   The command shows the token value. Clear the terminal scrollback after step 3.
+
+3. Set the two secrets. `gh` asks for each value at a hidden prompt.
+   1. Set the Access Key ID. Paste the token `id`:
+
+      ```shell
+      gh secret set CLIENT_R2_ACCESS_KEY_ID --repo freeCodeCamp/freeCodeCamp --env <env>-clients-build
+      ```
+
+   2. Put the SHA-256 of the token `value` on the clipboard with the command of step 3 of [Rotate the Client R2 Read Token](#rotate-the-client-r2-read-token).
+   3. Set the Secret Access Key. Paste the hash. Then clear the clipboard:
+
+      ```shell
+      gh secret set CLIENT_R2_SECRET_ACCESS_KEY --repo freeCodeCamp/freeCodeCamp --env <env>-clients-build
+      printf '' | pbcopy
+      ```
+
+4. Run `deploy-client.yml` for one language on the branch of the environment. Make sure that its build job passes the step `Upload the release to R2`. In staging, the deploy job then deploys that language. In production, it waits for approval: reject it if you do not want a deploy.
+5. Do not delete the old token while a build that started before step 3 runs. That build uploads with the old token. Delete the old token with the ID from step 1:
 
    ```shell
    cf user tokens delete <old token id>
