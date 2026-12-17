@@ -23,7 +23,7 @@ The deploy job runs in the GitHub environment `<env>-api` and waits 2 minutes. I
 
 ### Change a Secret or the Stack File
 
-The hook does not change secrets or the stack file. For these changes, deploy the stack from the CLI. The variables are in `infra-secrets/docker/oldeworld/api-prd.env.enc` and `api-stg.env.enc`. `api.env.sample` beside them lists the names. Do not leave out `HOME_LOCATION` and `API_LOCATION`: `stack-api.yml` gives them the production URLs as defaults. The block sets `DEPLOYMENT_ENV` and `DEPLOYMENT_TLD` from `env`. It reads `DEPLOYMENT_VERSION` and `FCC_API_LOG_LEVEL` from the running service, so the deploy keeps the running image.
+The hook does not change secrets or the stack file. For these changes, deploy the stack from the CLI. The variables are in `infra-secrets/docker/oldeworld/api-prd.env.enc` and `api-stg.env.enc`. `api.env.sample` beside them lists the names. `stack-api.yml` stops the deploy if `HOME_LOCATION`, `API_LOCATION` or `PAYPAL_API_URL` is empty. The block sets `DEPLOYMENT_ENV` and `DEPLOYMENT_TLD` from `env`. It reads `DEPLOYMENT_VERSION` and `FCC_API_LOG_LEVEL` from the running service, so the deploy keeps the running image.
 
 Start Tailscale. Log Docker in to the registry once, as for [Socrates](docker-swarm-socrates.md#deployment):
 
