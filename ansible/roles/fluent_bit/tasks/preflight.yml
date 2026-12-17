@@ -1,4 +1,27 @@
 ---
+- name: Read the receiver address once for the run, the same for every host
+  ansible.builtin.set_fact:
+    fluent_bit_run_vlagent_host: "{{ fluent_bit_vlagent_host }}"
+  delegate_to: localhost
+  delegate_facts: true
+  run_once: true
+  when: hostvars['localhost']['fluent_bit_run_vlagent_host'] is not defined
+
+- name: Read the sender token once for the run, the same for every host
+  ansible.builtin.set_fact:
+    fluent_bit_run_sender_token: "{{ fluent_bit_sender_token }}"
+  delegate_to: localhost
+  delegate_facts: true
+  run_once: true
+  no_log: true
+  when: hostvars['localhost']['fluent_bit_run_sender_token'] is not defined
+
+- name: Use the receiver inputs of the run
+  ansible.builtin.set_fact:
+    fluent_bit_vlagent_host: "{{ hostvars['localhost']['fluent_bit_run_vlagent_host'] }}"
+    fluent_bit_sender_token: "{{ hostvars['localhost']['fluent_bit_run_sender_token'] }}"
+  no_log: true
+
 - name: Refuse a receiver that is not an IPv4 address
   ansible.builtin.assert:
     that:

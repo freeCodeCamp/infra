@@ -75,6 +75,11 @@ jobs:
           source .venv/bin/activate
           ansible-playbook --check tests/play-test--11-fluent-bit-config.yml
 
+      - name: Unit Test One Read of the Fluent Bit Inputs per Run
+        run: |
+          source .venv/bin/activate
+          FB_OP_COUNTER=$(mktemp) ansible-playbook --check tests/play-test--19-fluent-bit-op-once.yml
+
       - name: Unit Test the Constructed Inventory Groups
         run: |
           source .venv/bin/activate

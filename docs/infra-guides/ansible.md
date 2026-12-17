@@ -166,6 +166,8 @@ The VPC range and the metrics receiver address are not in this repository.
 - The VPC range: `provider_vultr.yml` reads `TF_VAR_vpc_cidr` from the environment and gives `vultr_vpc_cidr`. `ansible/.envrc` loads it from `vultr/.env.enc`, the envelope that also gives `TF_VAR_vpc_cidr` to `terraform/vultr-base`. A play that reads the range stops with `TF_VAR_vpc_cidr is not set` when the variable is empty. It stops with `TF_VAR_vpc_cidr must be a private IPv4 range from /16 to /24` when the range is public, wider than /16 or narrower than /24. Run the play from `ansible/` so that direnv loads the envelope.
 - The receiver address: `provider_vultr.yml` reads the field `vlagent_host` of the 1Password item `ops-vultr-private-network` in the vault `Infra-IaC-ESO`. It gives `fluent_bit_vlagent_host`. A play that reads it on a Vultr host needs the 1Password app unlocked, with the account `freecodecamp.1password.com`.
 
+The Fluent Bit role reads the receiver address and the sender token from 1Password once for each run. Every host of the run uses these values.
+
 The CI tests give the range as `TF_VAR_vpc_cidr=10.99.0.0/24` and need no `op`.
 
 ### Sender token
