@@ -202,6 +202,9 @@ alertmanager:
             - alertname="Watchdog"
           receiver: blackhole
         - matchers:
+            - env="tst"
+          receiver: blackhole
+        - matchers:
             - drill="true"
           receiver: google_chat_drill
     inhibit_rules:
