@@ -1,0 +1,93 @@
+---
+- name: Read the Tailscale state
+  ansible.builtin.command: tailscale status --json
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  register: tailscale_server_before
+
+- name: Note if the host is on the tailnet
+  ansible.builtin.set_fact:
+    tailscale_server_running: "{{ (tailscale_server_before.stdout | default('{}', true) | from_json).BackendState | default('') == 'Running' }}"
+
+- name: Delete a join key left by a stopped run
+  ansible.builtin.file:
+    path: "{{ tailscale_server_join_key_dir }}"
+    state: absent
+
+- name: Join the tailnet as tag:server
+  when: not tailscale_server_running
+  block:
+    - name: Fail without a join key
+      ansible.builtin.assert:
+        that:
+          - tailscale_server_join_key | length > 0
+        fail_msg: "No join key: the credential field of Service-Automation/{{ tailscale_server_join_key_op }} is empty."
+        quiet: true
+
+    # security: the client secret stays out of the process list; tailscale up reads it from the file.
+    - name: Make the root-only folder of the join key
+      ansible.builtin.file:
+        path: "{{ tailscale_server_join_key_dir }}"
+        state: directory
+        mode: "0700"
+
+    - name: Write the join key to a root-only file
+      ansible.builtin.copy:
+        dest: "{{ tailscale_server_join_key_dir }}/key"
+        content: "{{ tailscale_server_join_key }}?ephemeral=false&preauthorized=true"
+        mode: "0600"
+      no_log: true
+
+    - name: Add the host to the tailnet
+      ansible.builtin.command:
+        argv:
+          - tailscale
+          - up
+          - --auth-key=file:{{ tailscale_server_join_key_dir }}/key
+          - --hostname
+          - "{{ inventory_hostname }}"
+          - --advertise-tags
+          - tag:server
+          - --ssh=false
+          - --accept-dns=false
+          - --timeout=120s
+      no_log: true
+      changed_when: true
+      failed_when: false
+      register: tailscale_server_up
+
+    - name: Fail with the tailscale up error
+      ansible.builtin.fail:
+        msg: "{{ tailscale_server_up.stderr | regex_replace('tskey-[A-Za-z0-9_-]+', 'tskey-REDACTED') }}"
+      when: tailscale_server_up.rc | default(0) != 0
+  always:
+    - name: Delete the join key folder
+      ansible.builtin.file:
+        path: "{{ tailscale_server_join_key_dir }}"
+        state: absent
+
+- name: Check the tailnet settings of the host
+  when: tailscale_server_running or tailscale_server_up is not skipped
+  block:
+    - name: Read the Tailscale status
+      ansible.builtin.command: tailscale status --json
+      changed_when: false
+      check_mode: false
+      register: tailscale_server_status
+
+    - name: Read the Tailscale settings
+      ansible.builtin.command: tailscale debug prefs
+      changed_when: false
+      check_mode: false
+      register: tailscale_server_prefs
+
+    - name: Fail unless the host is online as tag:server with no Tailscale SSH or DNS
+      ansible.builtin.assert:
+        that:
+          - (tailscale_server_status.stdout | from_json).Self.Online
+          - (tailscale_server_status.stdout | from_json).Self.Tags | default([], true) == ['tag:server']
+          - not (tailscale_server_prefs.stdout | from_json).RunSSH | default(false)
+          - not (tailscale_server_prefs.stdout | from_json).CorpDNS | default(false)
+        fail_msg: "{{ inventory_hostname }} is not online as tag:server with Tailscale SSH and DNS off. See docs/infra-guides/tailscale.md."
+        success_msg: "{{ (tailscale_server_status.stdout | from_json).Self.DNSName }} is online as tag:server."

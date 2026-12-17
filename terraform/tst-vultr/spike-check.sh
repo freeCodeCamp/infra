@@ -6,11 +6,7 @@ usage() {
 First sign in to op (freecodecamp.1password.com), then join the tailnet,
 from ansible/ (again after each re-create):
   ansible-playbook -i inventory/vultr.yml -i inventory/constructed.yml \
-    play-tailscale--0-install.yml -e variable_host=tst_pxy:tst_mgr:tst_wkr
-  ansible-playbook -i inventory/vultr.yml -i inventory/constructed.yml \
-    play-tailscale--1a-up.yml \
-    -e variable_host=tst_pxy:tst_mgr:tst_wkr -e variable_ssh=false \
-    -e variable_tags=tag:added-by-ops,tag:deployment-tgt
+    play-tailscale--1b-server-join.yml -e variable_host=tst_pxy:tst_mgr:tst_wkr
 Then log in on the Vultr web console of each VM, and from the repo root run:
   SNAPSHOT_ID=<ID of the last apply> CONSOLE_LOGIN_OK=yes direnv exec terraform/tst-vultr terraform/tst-vultr/spike-check.sh
 EOF

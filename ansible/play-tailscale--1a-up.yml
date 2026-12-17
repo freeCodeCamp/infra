@@ -20,6 +20,20 @@
   vars:
     tailscale_auth_key: "{{ hostvars['localhost'].tailscale_auth_key | default('') }}"
   tasks:
+    - name: Refuse a Vultr host when the constructed inventory is not loaded
+      ansible.builtin.assert:
+        that:
+          - "'provider_vultr' not in group_names or vultr_constructed | default(false)"
+        fail_msg: "No constructed inventory. Add -i inventory/constructed.yml, so the play can refuse a fleet host."
+        quiet: true
+
+    - name: Refuse a fleet host
+      ansible.builtin.assert:
+        that:
+          - "'vultr_fleet' not in group_names"
+        fail_msg: "{{ inventory_hostname }} is a fleet host. Run play-tailscale--1b-server-join.yml."
+        quiet: true
+
     - name: Fail without an auth key
       ansible.builtin.assert:
         that:

@@ -5,8 +5,10 @@ strict: false
 groups:
   ops_o11y_vultr: "vultr_label | default('') is match('^ops-vm-o11y-[0-9]+$')"
   vultr_pxy: "vultr_label | default('') is match('^(stg|prd)-vm-pxy-[0-9]+$')"
+  vultr_fleet: "vultr_label | default('') is match('^(stg|prd|tst)-vm-[a-z]+-[0-9]+$')"
 
 compose:
+  vultr_constructed: "true"
   node_exporter_systemd_unit_include:
     "'^(cron|docker|fail2ban|fluent-bit|k3s|node_exporter|ssh|tailscaled)[.]service'
     if vultr_label | default('') is match('^ops-vm-o11y-[0-9]+$') else not_an_o11y_host"

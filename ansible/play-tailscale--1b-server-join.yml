@@ -1,0 +1,13 @@
+---
+- name: Tailscale - Join a fleet host as tag:server
+  hosts: "{{ variable_host | default('null') }}:&vultr_fleet"
+  serial: "{{ variable_serial | default(1) }}"
+  max_fail_percentage: 0
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Install Tailscale
+      ansible.builtin.import_tasks: tasks/tailscale-install.yml
+
+    - name: Join the tailnet
+      ansible.builtin.import_tasks: tasks/tailscale-server-join.yml

@@ -1,0 +1,222 @@
+---
+- name: Test the fleet join to the tailnet
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  check_mode: false
+  vars:
+    test_dir: "{{ [lookup('ansible.builtin.env', 'TMPDIR') | default('/tmp', true), 'tailscale-server-join-test'] | path_join }}"
+    test_path: "{{ test_dir }}:{{ lookup('ansible.builtin.env', 'PATH') }}"
+    base_play: "{{ lookup('ansible.builtin.file', '../play-vultr--base.yml') | from_yaml | first }}"
+    join_play: "{{ lookup('ansible.builtin.file', '../play-tailscale--1b-server-join.yml') | from_yaml | first }}"
+    tailscale_server_join_key: tskey-client-test
+    tailscale_server_join_key_op: Tailscale-OAuth-Client-server-join
+    tailscale_server_join_key_dir: "{{ test_dir }}/join-key"
+    test_up_args:
+      - up
+      - --auth-key=file:{{ test_dir }}/join-key/key
+      - --hostname
+      - localhost
+      - --advertise-tags
+      - tag:server
+      - --ssh=false
+      - --accept-dns=false
+      - --timeout=120s
+  tasks:
+    - name: Assert the base play installs and joins only on fleet hosts, after its roles
+      ansible.builtin.assert:
+        that:
+          - base_play.post_tasks | map('dict2items') | flatten | selectattr('key', 'eq', 'ansible.builtin.include_tasks')
+            | map(attribute='value') | list == ['tasks/tailscale-install.yml', 'tasks/tailscale-server-join.yml']
+          - base_play.post_tasks | map(attribute='when') | unique | list == ["'vultr_fleet' in group_names"]
+          - join_play.hosts is search(':&vultr_fleet$')
+        fail_msg: "post_tasks: {{ base_play.post_tasks | default([]) }}, join hosts: {{ join_play.hosts }}"
+
+    - name: Make the folder of the fake tailscale command
+      ansible.builtin.file:
+        path: "{{ test_dir }}"
+        state: "{{ item }}"
+        mode: "0700"
+      loop: [absent, directory]
+
+    - name: Write the fake tailscale command
+      ansible.builtin.copy:
+        dest: "{{ test_dir }}/tailscale"
+        mode: "0700"
+        content: |
+          #!/bin/sh
+          d=$(dirname "$0")
+          case "$1" in
+            status)
+              if [ -f "$d/joined" ]; then
+                printf '{"BackendState":"Running","Self":{"Online":true,"Tags":["%s"],"DNSName":"localhost.test."}}' "$(cat "$d/tag")"
+              else
+                printf '{"BackendState":"NeedsLogin"}'
+              fi ;;
+            up)
+              printf '%s\n' "$@" > "$d/up-args"
+              for a in "$@"; do
+                case "$a" in --auth-key=file:*) cat "${a#--auth-key=file:}" > "$d/up-key" ;; esac
+              done
+              if [ -f "$d/up-fail" ]; then echo "backend error: login timed out" >&2; exit 1; fi
+              touch "$d/joined" ;;
+            debug) cat "$d/prefs" ;;
+            *) exit 1 ;;
+          esac
+
+    - name: Write the tag that the fake host gets
+      ansible.builtin.copy:
+        dest: "{{ test_dir }}/tag"
+        content: tag:server
+        mode: "0600"
+
+    - name: Write the settings that the fake host gets
+      ansible.builtin.copy:
+        dest: "{{ test_dir }}/prefs"
+        content: '{"RunSSH":false,"CorpDNS":false}'
+        mode: "0600"
+
+    - name: Join a host that is not on the tailnet
+      ansible.builtin.include_tasks:
+        file: ../tasks/tailscale-server-join.yml
+        apply:
+          environment:
+            PATH: "{{ test_path }}"
+
+    - name: Assert the join sent tag:server, no Tailscale SSH, no Tailscale DNS and no reset
+      ansible.builtin.assert:
+        that:
+          - lookup('ansible.builtin.file', test_dir ~ '/up-args').splitlines() == test_up_args
+        fail_msg: "{{ lookup('ansible.builtin.file', test_dir ~ '/up-args') | regex_replace('tskey-[A-Za-z0-9_-]+', 'tskey-REDACTED') }}"
+
+    - name: Read the join key folder after the join
+      ansible.builtin.stat:
+        path: "{{ tailscale_server_join_key_dir }}"
+      register: test_key_file
+
+    - name: Assert the join read the key and suffix from a file, and the file is gone
+      ansible.builtin.assert:
+        that:
+          - lookup('ansible.builtin.file', test_dir ~ '/up-key') == 'tskey-client-test?ephemeral=false&preauthorized=true'
+          - not test_key_file.stat.exists
+        fail_msg: "key file exists: {{ test_key_file.stat.exists }}"
+
+    - name: Delete the arguments of the first join
+      ansible.builtin.file:
+        path: "{{ test_dir }}/up-args"
+        state: absent
+
+    - name: Run the join again on the joined host
+      ansible.builtin.include_tasks:
+        file: ../tasks/tailscale-server-join.yml
+        apply:
+          environment:
+            PATH: "{{ test_path }}"
+
+    - name: Read the arguments of a second join
+      ansible.builtin.stat:
+        path: "{{ test_dir }}/up-args"
+      register: test_second_up
+
+    - name: Assert the second run did not join again
+      ansible.builtin.assert:
+        that:
+          - not test_second_up.stat.exists
+
+    - name: Leave a leftover key folder on the joined host
+      ansible.builtin.file:
+        path: "{{ tailscale_server_join_key_dir }}"
+        state: directory
+        mode: "0700"
+
+    - name: Leave a leftover key in it
+      ansible.builtin.copy:
+        dest: "{{ tailscale_server_join_key_dir }}/key"
+        content: tskey-client-leftover
+        mode: "0600"
+
+    - name: Run the join on the joined host with a leftover key
+      ansible.builtin.include_tasks:
+        file: ../tasks/tailscale-server-join.yml
+        apply:
+          environment:
+            PATH: "{{ test_path }}"
+
+    - name: Read the join key folder after the run with a leftover key
+      ansible.builtin.stat:
+        path: "{{ tailscale_server_join_key_dir }}"
+      register: test_leftover_key
+
+    - name: Assert the run deleted the leftover key
+      ansible.builtin.assert:
+        that:
+          - not test_leftover_key.stat.exists
+
+    - name: Make the next join fail
+      ansible.builtin.file:
+        path: "{{ test_dir }}/{{ item.path }}"
+        state: "{{ item.state }}"
+        mode: "0600"
+      loop:
+        - path: joined
+          state: absent
+        - path: up-fail
+          state: touch
+
+    - name: Try a join that tailscale up refuses
+      block:
+        - name: Run the failing join
+          ansible.builtin.include_tasks:
+            file: ../tasks/tailscale-server-join.yml
+            apply:
+              environment:
+                PATH: "{{ test_path }}"
+        - name: Fail because the failing join passed
+          ansible.builtin.fail:
+            msg: PASSED
+      rescue:
+        - name: Keep the error of the failing join
+          ansible.builtin.set_fact:
+            test_up_error: "{{ (ansible_failed_result | default({})).msg | default('no failed result') }}"
+
+    - name: Read the join key folder after the failing join
+      ansible.builtin.stat:
+        path: "{{ tailscale_server_join_key_dir }}"
+      register: test_key_after_fail
+
+    - name: Assert the failing join stopped with the tailscale error and left no key
+      ansible.builtin.assert:
+        that:
+          - "'login timed out' in test_up_error"
+          - not test_key_after_fail.stat.exists
+        fail_msg: "error: {{ test_up_error }}, key folder exists: {{ test_key_after_fail.stat.exists }}"
+
+    - name: Let the next join pass
+      ansible.builtin.file:
+        path: "{{ test_dir }}/up-fail"
+        state: absent
+
+    - name: Assert the join stops on a host with another tag, Tailscale SSH on or Tailscale DNS on
+      ansible.builtin.include_tasks: tailscale-server-join-refused.yml
+      loop:
+        - tag: tag:added-by-ops
+          prefs:
+            RunSSH: false
+            CorpDNS: false
+        - tag: tag:server
+          prefs:
+            RunSSH: true
+            CorpDNS: false
+        - tag: tag:server
+          prefs:
+            RunSSH: false
+            CorpDNS: true
+      loop_control:
+        loop_var: test_case
+        label: "{{ test_case.tag }} {{ test_case.prefs }}"
+
+    - name: Delete the test folder
+      ansible.builtin.file:
+        path: "{{ test_dir }}"
+        state: absent
