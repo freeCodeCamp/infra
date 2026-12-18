@@ -6,7 +6,7 @@ Self-hosted k3s clusters: one on Vultr and one on DigitalOcean.
 
 | Cluster              | Provider     | Purpose                 | Apps                                                                                                        | Guide                                                                                            |
 | -------------------- | ------------ | ----------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| ops-o11y-vultr       | Vultr        | Observability           | VictoriaMetrics, VictoriaLogs, Grafana, Argo CD, External Secrets, blackbox exporter, CoreDNS (cluster-dns) | [runbook 19](../runbooks/19-o11y-alerts.md), [runbook 21](../runbooks/21-o11y-backup-restore.md) |
+| ops-o11y-vultr       | Vultr        | Observability           | VictoriaMetrics, VictoriaLogs, Grafana, Argo CD, External Secrets, blackbox exporter, CoreDNS (cluster-dns) | [runbook 19](../runbooks/19-o11y-alerts.md), [runbook 21](../runbooks/21-o11y-backup-restore.md), [alerting](./o11y-alerting.md) |
 | ops-backoffice-tools | DigitalOcean | Internal tools (legacy) | Appsmith, Outline                                                                                           | [`ops-backoffice-tools.md`](./ops-backoffice-tools.md)                                           |
 
 The `ops-o11y` cluster on DigitalOcean was retired in November 2026. `ops-o11y-vultr` replaced it.

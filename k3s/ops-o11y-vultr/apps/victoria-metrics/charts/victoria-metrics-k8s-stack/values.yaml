@@ -177,8 +177,18 @@ alertmanager:
     enabled: false
   spec:
     image:
-      tag: v0.34.0
+      tag: v0.34.2
     replicaCount: 3
+    serviceSpec:
+      useAsDefault: false
+      metadata:
+        name: vmalertmanager-vm-ui
+      spec:
+        type: ClusterIP
+        ports:
+          - name: http
+            port: 9093
+            targetPort: web
     affinity:
       podAntiAffinity:
         requiredDuringSchedulingIgnoredDuringExecution:

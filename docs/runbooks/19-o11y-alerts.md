@@ -16,7 +16,7 @@ The alerts have two layers. An Alertmanager inhibit rule (`inhibit_rules` in `k3
 - Fleet layer, muted while `VultrMetricsPushDown` fires: `HostDown`, `NginxVmDown`, `NginxHigh5xxRate`, `NginxUpstreamDown`, `NginxGatewayErrors`, `FluentBitDroppedRecords`, `FluentBitBufferBacklog`. Missing data can make these fire.
 - Never muted: `DiskSpaceLow`, `MemoryHigh` and `HousekeepingStale` (they fire only on data that arrives, and the first two also cover the o11y nodes), and `ProbeFailed` (it checks the public sites from outside the hosts).
 
-`O11yPodRestarting` mutes nothing: each o11y component has more than one replica, so one restarting container does not stop the data. While `VultrMetricsPushDown` fires, a real host fault does not notify. Fix o11y first. The muted alerts stay visible in Alertmanager with the state `suppressed`.
+`O11yPodRestarting` mutes nothing: each o11y component has more than one replica, so one restarting container does not stop the data. While `VultrMetricsPushDown` fires, a real host fault does not notify. Fix o11y first. To see the muted alerts, select **Inhibited** in the filter of the Alertmanager **Alerts** page.
 
 Run every command from the repo root unless the step says otherwise.
 
@@ -59,18 +59,21 @@ If the VM is not on the tailnet, connect through the Swarm manager to the VPC ad
 
 ## See the alerts that fire
 
-Grafana evaluates no rules and sends no notification. All alerts come from vmalert through Alertmanager. The **Alerting** menu of Grafana shows them:
+All alerts come from vmalert through Alertmanager (vmalertmanager). Grafana has no alerting. To add or change a rule, a route or a receiver, see [o11y-alerting.md](../infra-guides/o11y-alerting.md).
 
-- **Active notifications**, Alertmanager `Alertmanager`: the alerts that Alertmanager holds now, in groups, with the receiver of each group.
-- **Silences**: add or expire a silence in Alertmanager.
-- **Notification configuration**: the routes and receivers of Alertmanager, read-only. To change them, change `alertmanager.config` in `k3s/ops-o11y-vultr/apps/victoria-metrics/charts/victoria-metrics-k8s-stack/values.yaml`. Argo CD applies the change. For a new route, add a test row to `.github/scripts/alertmanager-routes-test.sh`. CI runs the script on each pull request. The values file pins the Alertmanager version in `alertmanager.spec.image.tag`. To change the version, change that pin and the `prom/alertmanager` image of the script in one pull request. Replace the `@sha256:` digest of the image too: Docker ignores the tag when the image has a digest.
-- **Alert rules**, source `VictoriaMetrics`: the metric rules of `vmalert-vm` and their state, read through vmselect. When `vmalert-vm` is down, the source shows an error. The log rules of `vmalert-vlogs` are not in this list.
+Open the Alertmanager UI at `https://alertmanager-o11y.<tailnet>.ts.net`. The three o11y nodes serve it as the Tailscale Service `svc:alertmanager-o11y`. The UI has no login: each member and admin of the tailnet can open it. The UI has these pages:
+
+- **Alerts** (`/#/alerts`): the alerts that Alertmanager holds now, in groups, with the receiver of each group. The page hides silenced and inhibited alerts. To see them, select **Silenced** or **Inhibited** in the filter.
+- **Silences** (`/#/silences`): add or expire a silence.
+- **Status** (`/#/status`): the routes and receivers, read-only.
+
+To change a route or a receiver, change `alertmanager.config` in `k3s/ops-o11y-vultr/apps/victoria-metrics/charts/victoria-metrics-k8s-stack/values.yaml`. Argo CD applies the change. For a new route, add a test row to `.github/scripts/alertmanager-routes-test.sh`. CI runs the script on each pull request. The values file pins the Alertmanager version in `alertmanager.spec.image.tag`. To change the version, change that pin and the `prom/alertmanager` image of the script in one pull request. Replace the `@sha256:` digest of the image too: Docker ignores the tag when the image has a digest.
 
 Alertmanager sends each alert with the label `env="tst"` to the receiver `blackhole`. This receiver sends nothing, so no alert of a tst VM goes to Google Chat.
 
-Do not add a Grafana-managed rule. Its only contact point, `empty`, sends nothing, and Grafana loses the rule when its pod starts again.
+The dashboard **Alert history** shows each alert over time.
 
-To see the log rules, or the metric rules when Grafana is down, open the vmalert UI:
+To see the rules and their state, open the vmalert UI:
 
 ```sh
 kubectl --kubeconfig k3s/ops-o11y-vultr/.kubeconfig.yaml -n o11y port-forward svc/vmalert-vm 8880:8080
@@ -88,7 +91,7 @@ kubectl --kubeconfig k3s/ops-o11y-vultr/.kubeconfig.yaml -n argocd get secret ar
 
 To see traffic, errors, probes and host health, open Grafana at `https://<grafana-host>`. This is the MagicDNS name of the Tailscale Service, shown in the Tailscale admin console under **Services**. The three o11y nodes serve it as the Tailscale Service `svc:grafana` (`play-vultr--o11y-tailnet-services.yml`). Grafana has no NodePort, and the browser sends its login cookie only over HTTPS. Log in with the 1Password item `o11y-grafana-admin` (vault `Infra-IaC-ESO`, fields `username` and `password`). Grafana does not start without this item. The home page is the dashboard **Operator home**: what needs attention now, and links to each operator UI. The folder **freeCodeCamp** also has **Traffic and health**, **Fleet capacity and stability**, **Alert history**, **Pods** and **Argo CD apps**. On **Pods** and **Argo CD apps**, the **Cluster** list at the top has one item, `o11y/vm`. It is there for clusters that we add later. The folders **VictoriaMetrics** and **Hosts** have the upstream dashboards. These are files in `k3s/ops-o11y-vultr/cluster/grafana/dashboards/`, so Grafana starts without GitHub. They come from `VictoriaMetrics/VictoriaMetrics` at `29c43cd2`, `VictoriaMetrics/VictoriaLogs` at `915d9190` and `rfmoz/grafana-dashboards` at `b07d8a90`, with the panels removed whose metrics we do not collect.
 
-To silence an alert during planned work, open **Alerting > Silences** in Grafana, select the Alertmanager `Alertmanager`, and add a silence with an end time. If Grafana is down, open the Alertmanager UI:
+To silence an alert during planned work, open **Silences** in the Alertmanager UI and add a silence with an end time. If the Tailscale Service does not answer, use a port-forward:
 
 ```sh
 kubectl --kubeconfig k3s/ops-o11y-vultr/.kubeconfig.yaml -n o11y port-forward svc/vmalertmanager-vm 9093:9093

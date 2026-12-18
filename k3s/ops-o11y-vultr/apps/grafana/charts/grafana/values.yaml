@@ -46,8 +46,9 @@ grafana.ini:
     enabled: false
   security:
     cookie_secure: true
+  # vmalertmanager is the only Alertmanager: docs/infra-guides/o11y-alerting.md.
   unified_alerting:
-    enabled: true
+    enabled: false
   dashboards:
     default_home_dashboard_path: /var/lib/grafana/dashboards/freecodecamp/home.json
 
@@ -93,15 +94,6 @@ datasources:
         access: proxy
         url: http://vlsingle-vlogs-c.o11y.svc:9428
         editable: false
-      - name: Alertmanager
-        type: alertmanager
-        uid: alertmanager
-        access: proxy
-        url: http://vmalertmanager-vm.o11y.svc:9093
-        editable: false
-        jsonData:
-          implementation: prometheus
-          handleGrafanaManagedAlerts: false
 
 dashboardProviders:
   dashboardproviders.yaml:
