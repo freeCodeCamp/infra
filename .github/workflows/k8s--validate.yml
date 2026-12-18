@@ -56,3 +56,6 @@ jobs:
 
       - name: Test the routes of alertmanager.config
         run: bash .github/scripts/alertmanager-routes-test.sh
+
+      - name: Compare the Alertmanager version of the chart with the routes test
+        run: bash .github/scripts/alertmanager-version-check.sh
