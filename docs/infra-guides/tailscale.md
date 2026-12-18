@@ -1,6 +1,6 @@
 # Tailscale Infrastructure Inventory
 
-Tailscale devices that the repository defines in a file. Hosts also join the tailnet through the Ansible plays below. The admin console lists every device.
+Hosts join the tailnet through the Ansible plays below. The admin console lists every device.
 
 On Vultr, these plays join the VMs to the tailnet. Public SSH (key-only) stays open on each VM.
 
@@ -21,30 +21,6 @@ The play skips the join on a VM that is on the tailnet. Then it checks that the 
 5. If the VM runs Docker containers, recreate each Swarm service that has a task on it: `docker --context vultr service update --force <service>`. A container keeps the DNS servers that it got when Docker created it.
 6. If the VM serves a Tailscale Service, run the play of that Service again. Then, in **Services**, approve the new device. The new join makes a new device.
 
-## Architecture
-
-```
-                      Tailscale Network (<tailnet>.ts.net)
-                                    |
-                    +---------------+---------------+
-                    |                               |
-                    v                               v
-          +-------------------+          +------------------+
-          | backoffice-tools  |          | Docker Swarm     |
-          | k3s cluster       |          |                  |
-          |                   |          |                  |
-          | - operator        |          | Host Tailscale   |
-          +-------------------+          +------------------+
-```
-
-## Device Inventory
-
-| Device                        | Cluster          | Type     | FQDN |
-| ----------------------------- | ---------------- | -------- | ---- |
-| `ops-k3s-backoffice-operator` | backoffice-tools | Operator | -    |
-
-**Defined in the repository: 1 device**
-
 ## Services
 
 | Service              | Host                    | Purpose                                                               |
@@ -56,21 +32,6 @@ The play skips the join on a VM that is on the tailnet. Then it checks that the 
 
 Name the Service of a tool that each cluster can run with the cluster, such as `svc:argocd-o11y`.
 
-## Naming Convention
-
-| Pattern                       | Example                        | Purpose             |
-| ----------------------------- | ------------------------------ | ------------------- |
-| `ops-k3s-<cluster>-operator`  | `ops-k3s-backoffice-operator`  | Kubernetes operator |
-| `ops-k3s-<cluster>-<service>` | `ops-k3s-backoffice-<service>` | Service ingress     |
-
-## Configuration
-
-| Cluster          | Path                                          |
-| ---------------- | --------------------------------------------- |
-| backoffice-tools | `k3s/ops-backoffice-tools/cluster/tailscale/` |
-
 ## Management
 
 **Admin Console:** https://login.tailscale.com/admin/machines
-
-**Install or upgrade the operator:** [`ops-backoffice-tools.md`](./ops-backoffice-tools.md#tailscale-operator).
