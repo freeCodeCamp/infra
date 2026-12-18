@@ -1,0 +1,48 @@
+rule_files:
+  - vmrule-hosts.yaml
+  - vmrule-watchdog.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: Watchdog always fires
+    interval: 1m
+    alert_rule_test:
+      - eval_time: 1m
+        groupname: watchdog
+        alertname: Watchdog
+        exp_alerts:
+          - exp_labels:
+              severity: none
+            exp_annotations:
+              summary: Always fires. The watchdog-checkin CronJob sends a Sentry check-in while it is active.
+              runbook_url: https://github.com/freeCodeCamp/infra/blob/main/docs/runbooks/19-o11y-alerts.md#watchdog
+
+  - name: DiskSpaceLow fires after 15 minutes above 80 percent
+    interval: 1m
+    input_series:
+      - series: 'node_filesystem_avail_bytes{job="node",mountpoint="/",instance="stg-vm-api-1"}'
+        values: "10x30"
+      - series: 'node_filesystem_size_bytes{job="node",mountpoint="/",instance="stg-vm-api-1"}'
+        values: "100x30"
+      - series: 'node_filesystem_avail_bytes{job="node",mountpoint="/",instance="stg-vm-web-1"}'
+        values: "50x30"
+      - series: 'node_filesystem_size_bytes{job="node",mountpoint="/",instance="stg-vm-web-1"}'
+        values: "100x30"
+    alert_rule_test:
+      - eval_time: 10m
+        groupname: hosts
+        alertname: DiskSpaceLow
+        exp_alerts: []
+      - eval_time: 20m
+        groupname: hosts
+        alertname: DiskSpaceLow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: node
+              mountpoint: /
+              instance: stg-vm-api-1
+            exp_annotations:
+              summary: stg-vm-api-1 root disk is 90% full.
+              runbook_url: https://github.com/freeCodeCamp/infra/blob/main/docs/runbooks/19-o11y-alerts.md#diskspacelow
