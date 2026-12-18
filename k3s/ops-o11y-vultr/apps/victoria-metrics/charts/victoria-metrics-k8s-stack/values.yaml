@@ -176,6 +176,8 @@ alertmanager:
   monzoTemplate:
     enabled: false
   spec:
+    image:
+      tag: v0.34.0
     replicaCount: 3
     affinity:
       podAntiAffinity:
