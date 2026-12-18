@@ -67,18 +67,6 @@
       "keepTime": true
     },
     {
-      "title": "Active notifications",
-      "type": "link",
-      "url": "/alerting/groups?alertmanager=Alertmanager",
-      "icon": "bolt"
-    },
-    {
-      "title": "Silences",
-      "type": "link",
-      "url": "/alerting/silences?alertmanager=Alertmanager",
-      "icon": "bolt"
-    },
-    {
       "title": "Runbook 19",
       "type": "link",
       "url": "https://github.com/freeCodeCamp/infra/blob/main/docs/runbooks/19-o11y-alerts.md",

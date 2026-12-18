@@ -42,6 +42,7 @@ jobs:
             -ignore-filename-pattern 'values([.-][^/]+)?\.yaml' \
             -ignore-filename-pattern '\.sample' \
             -ignore-filename-pattern '/dashboards/[^/]+\.json$' \
+            -ignore-filename-pattern '/tools/rule-tests/' \
             k3s/
 
   alertmanager-routes:

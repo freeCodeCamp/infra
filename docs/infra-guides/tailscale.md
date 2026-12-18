@@ -48,6 +48,7 @@ The play skips the join on a VM that is on the tailnet. Then it checks that the 
 | `svc:swarm-wh-vultr` | `ops-vm-swarm-mgr-1`    | Deploy webhook of the Vultr Swarm (`play-vultr--manager.yml`)         |
 | `svc:grafana`        | `ops-vm-o11y-1` to `-3` | Grafana of `ops-o11y-vultr` (`play-vultr--o11y-tailnet-services.yml`) |
 | `svc:argocd-o11y`    | `ops-vm-o11y-1` to `-3` | Argo CD of `ops-o11y-vultr` (`play-vultr--o11y-tailnet-services.yml`) |
+| `svc:alertmanager-o11y` | `ops-vm-o11y-1` to `-3` | Alertmanager of `ops-o11y-vultr`, with no login (`play-vultr--o11y-tailnet-services.yml`) |
 
 Name the Service of a tool that each cluster can run with the cluster, such as `svc:argocd-o11y`.
 
