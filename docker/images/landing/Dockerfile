@@ -1,4 +1,4 @@
-FROM node:26-alpine@sha256:40cd011b55415bc894e45b02fdd5a5dfde056921b7d23a64c74f80497af48797
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 
 LABEL org.opencontainers.image.source=https://github.com/freecodecamp/infra
 LABEL org.opencontainers.image.description="A quick landing page for the freeCodeCamp.org Docker containers."
