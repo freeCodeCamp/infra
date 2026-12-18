@@ -1,0 +1,61 @@
+---
+- name: Add the hosts of the read count
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  check_mode: false
+  tasks:
+    - name: Add each fixture host
+      ansible.builtin.add_host:
+        name: "{{ item }}"
+        groups: fluent_bit_op_once
+        ansible_connection: local
+        ansible_python_interpreter: "{{ ansible_playbook_python }}"
+      loop:
+        - fb-once-1
+        - fb-once-2
+        - fb-once-3
+
+- name: Use the receiver inputs on each host, one host at a time
+  hosts: all
+  serial: 1
+  gather_facts: false
+  become: false
+  vars:
+    test_counter: "{{ lookup('ansible.builtin.env', 'FB_OP_COUNTER') }}"
+    fluent_bit_vlagent_host: "{{ lookup('ansible.builtin.pipe', 'echo host >> ' ~ test_counter ~ '; echo 192.0.2.7') }}"
+    fluent_bit_sender_token: "{{ lookup('ansible.builtin.pipe', 'echo token >> ' ~ test_counter ~ '; echo not-a-secret') }}"
+  tasks:
+    - name: Skip every host that is not a fixture
+      ansible.builtin.meta: end_host
+      when: "'fluent_bit_op_once' not in group_names"
+
+    - name: Check the receiver inputs
+      ansible.builtin.include_role:
+        name: fluent_bit
+        tasks_from: preflight.yml
+
+    - name: Fail unless the host has the inputs of the run
+      ansible.builtin.assert:
+        that:
+          - fluent_bit_vlagent_host == '192.0.2.7'
+          - fluent_bit_sender_token == 'not-a-secret'
+        quiet: true
+
+- name: Count the reads of the receiver inputs
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  tasks:
+    - name: Read the count file
+      ansible.builtin.set_fact:
+        test_reads: "{{ lookup('ansible.builtin.file', lookup('ansible.builtin.env', 'FB_OP_COUNTER')).splitlines() }}"
+
+    - name: Fail unless each input was read once for the run
+      ansible.builtin.assert:
+        that:
+          - test_reads | select('eq', 'host') | list | length == 1
+          - test_reads | select('eq', 'token') | list | length == 1
+        fail_msg: "Reads for 3 hosts: {{ test_reads | join(', ') }}"
