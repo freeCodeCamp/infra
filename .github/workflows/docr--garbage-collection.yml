@@ -34,7 +34,6 @@ jobs:
             freeCodeCamp:docker-docr.yml
             freeCodeCamp:docker-docr-cleanup.yml
             news:deploy-eng.yml
-            news:deploy-i18n.yml
             news:docr-cleanup.yml
             socrates:deploy-api.yml
             socrates:docker-docr-cleanup.yml
