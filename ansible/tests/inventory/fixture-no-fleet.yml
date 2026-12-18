@@ -1,7 +1,0 @@
----
-provider_vultr:
-  hosts:
-    ops-vm-swarm-mgr-1:
-      vultr_label: ops-vm-swarm-mgr-1
-    ops-vm-o11y-1:
-      vultr_label: ops-vm-o11y-1

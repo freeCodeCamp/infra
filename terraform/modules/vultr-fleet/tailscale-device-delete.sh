@@ -9,7 +9,7 @@ host=${1:?usage: tailscale-device-delete.sh <hostname>}
 : "${TAILSCALE_DEVICES_OAUTH_CLIENT_SECRET:?TAILSCALE_DEVICES_OAUTH_CLIENT_SECRET is not set}"
 
 api=https://api.tailscale.com/api/v2
-tags=(tag:added-by-ops tag:server)
+tags=(tag:server)
 
 token=$(printf 'client_id=%s&client_secret=%s' \
   "$TAILSCALE_DEVICES_OAUTH_CLIENT_ID" "$TAILSCALE_DEVICES_OAUTH_CLIENT_SECRET" |

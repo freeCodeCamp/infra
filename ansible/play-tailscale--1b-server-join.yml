@@ -1,6 +1,6 @@
 ---
-- name: Tailscale - Join a fleet host as tag:server
-  hosts: "{{ variable_host | default('null') }}:&vultr_fleet"
+- name: Tailscale - Join a host as tag:server
+  hosts: "{{ variable_host | default('null') }}"
   serial: "{{ variable_serial | default(1) }}"
   max_fail_percentage: 0
   become: true

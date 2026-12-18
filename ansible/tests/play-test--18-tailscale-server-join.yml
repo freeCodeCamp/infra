@@ -30,7 +30,7 @@
           - base_play.post_tasks | map('dict2items') | flatten | selectattr('key', 'eq', 'ansible.builtin.include_tasks')
             | map(attribute='value') | list == ['tasks/tailscale-install.yml', 'tasks/tailscale-server-join.yml']
           - base_play.post_tasks | map(attribute='when') | unique | list == ["'vultr_fleet' in group_names"]
-          - join_play.hosts is search(':&vultr_fleet$')
+          - join_play.hosts is regex('^[{][{] variable_host [|] default[(].null.[)] [}][}]$')
         fail_msg: "post_tasks: {{ base_play.post_tasks | default([]) }}, join hosts: {{ join_play.hosts }}"
 
     - name: Make the folder of the fake tailscale command
