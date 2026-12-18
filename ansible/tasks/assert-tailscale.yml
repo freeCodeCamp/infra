@@ -7,4 +7,4 @@
       - ansible_tailscale0.ipv4.address is defined
     fail_msg: >-
       Tailscale not connected.
-      Run play-tailscale--0-install.yml then play-tailscale--1a-up.yml.
+      Run play-tailscale--1b-server-join.yml.

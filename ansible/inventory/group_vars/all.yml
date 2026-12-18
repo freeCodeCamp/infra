@@ -1,3 +1,8 @@
 ---
 tailnet_cidr: 100.64.0.0/10
 housekeeping_textfile_dir: /var/lib/node_exporter/textfile_collector
+tailscale_server_join_key_op: Tailscale-OAuth-Client-server-join
+tailscale_server_join_key_dir: /run/tailscale-server-join
+tailscale_server_join_key:
+  "{{ lookup('community.general.onepassword', tailscale_server_join_key_op,
+  field='credential', vault='Service-Automation', account_id='freecodecamp.1password.com') }}"

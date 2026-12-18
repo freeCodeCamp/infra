@@ -33,8 +33,7 @@ k3s/
 │   │   └── outline/
 │   └── cluster/
 │       ├── charts/
-│       ├── longhorn/
-│       └── tailscale/
+│       └── longhorn/
 └── shared/
     └── traefik-config.yaml
 ```
@@ -70,7 +69,7 @@ cd ansible && ansible-playbook -i inventory/digitalocean.yml play-k3s--longhorn.
 
 ## Tailscale Network
 
-Tailscale on nodes for SSH/kubectl access. See [`tailscale.md`](./tailscale.md) for device inventory.
+Each node is on the tailnet as `tag:server`. Operators reach the nodes with SSH and kubectl over the tailnet. See [`tailscale.md`](./tailscale.md).
 
 ---
 

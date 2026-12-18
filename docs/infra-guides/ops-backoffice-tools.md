@@ -194,28 +194,6 @@ Do not start a test restore between 23:00 and 03:00 UTC. The daily backup at 02:
 
 ---
 
-## Tailscale Operator
-
-Gives tailnet access to the cluster services. It is the only Tailscale device the repository defines ([`tailscale.md`](./tailscale.md)).
-
-`read -rs` takes the OAuth client secret without echo, so it stays out of the shell history.
-
-```bash
-helm repo add tailscale https://pkgs.tailscale.com/helmcharts
-helm repo update
-(
-  printf 'OAuth client secret: '
-  read -rs TS_OAUTH_CLIENT_SECRET; echo
-  helm --kubeconfig k3s/ops-backoffice-tools/.kubeconfig.yaml upgrade tailscale-operator tailscale/tailscale-operator \
-    --namespace tailscale --create-namespace --install \
-    -f k3s/ops-backoffice-tools/cluster/tailscale/operator-values.yaml \
-    --set oauth.clientId=<CLIENT_ID> \
-    --set-file oauth.clientSecret=<(printf %s "$TS_OAUTH_CLIENT_SECRET")
-)
-```
-
----
-
 ## Deployment Pattern
 
 All apps use Kustomize:
@@ -251,12 +229,6 @@ apps/<app>/manifests/base/secrets/
 ---
 
 ## Troubleshooting
-
-### Tailscale Connectivity
-
-```bash
-kubectl --kubeconfig k3s/ops-backoffice-tools/.kubeconfig.yaml logs -n tailscale deploy/operator
-```
 
 ### PVC Stuck Pending
 

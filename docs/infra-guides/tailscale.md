@@ -1,11 +1,12 @@
 # Tailscale Infrastructure Inventory
 
-Tailscale devices that the repository defines in a file. Hosts also join the tailnet through the Ansible plays below. The admin console lists every device.
+Hosts join the tailnet through the Ansible plays below. The admin console lists every device.
 
 On Vultr, these plays join the VMs to the tailnet. Public SSH (key-only) stays open on each VM.
 
-- `play-vultr--base.yml` and `play-tailscale--1b-server-join.yml` join the fleet VMs (the `vultr_fleet` group: labels that start with `stg-`, `prd-` or `tst-`). Each fleet VM gets the tag `tag:server`, with Tailscale SSH and Tailscale DNS off.
-- The Swarm manager and the 3 o11y VMs join through `play-tailscale--1a-up.yml`. This play refuses a fleet VM.
+- `play-vultr--base.yml` joins the fleet VMs (the `vultr_fleet` group: labels that start with `stg-`, `prd-` or `tst-`).
+- `play-tailscale--1b-server-join.yml` joins any host, such as the Swarm manager or an o11y VM.
+- Each host gets the tag `tag:server`, with Tailscale SSH and Tailscale DNS off.
 
 ## Fleet Join
 
@@ -16,30 +17,9 @@ The play skips the join on a VM that is on the tailnet. Then it checks that the 
 1. On the VM, run `sudo tailscale logout`.
 2. In the admin console, remove the device of the VM.
 3. Run `play-tailscale--1b-server-join.yml` with `-e variable_host=<VM name>`.
-
-## Architecture
-
-```
-                      Tailscale Network (<tailnet>.ts.net)
-                                    |
-                    +---------------+---------------+
-                    |                               |
-                    v                               v
-          +-------------------+          +------------------+
-          | backoffice-tools  |          | Docker Swarm     |
-          | k3s cluster       |          |                  |
-          |                   |          |                  |
-          | - operator        |          | Host Tailscale   |
-          +-------------------+          +------------------+
-```
-
-## Device Inventory
-
-| Device                        | Cluster          | Type     | FQDN |
-| ----------------------------- | ---------------- | -------- | ---- |
-| `ops-k3s-backoffice-operator` | backoffice-tools | Operator | -    |
-
-**Defined in the repository: 1 device**
+4. If the VM is a k3s node, restart CoreDNS on its cluster: `kubectl --kubeconfig k3s/<cluster>/.kubeconfig.yaml -n kube-system rollout restart deployment/coredns`. CoreDNS keeps the DNS servers that it read when it started.
+5. If the VM runs Docker containers, recreate each Swarm service that has a task on it: `docker --context vultr service update --force <service>`. A container keeps the DNS servers that it got when Docker created it.
+6. If the VM serves a Tailscale Service, run the play of that Service again. Then, in **Services**, approve the new device. The new join makes a new device.
 
 ## Services
 
@@ -52,21 +32,6 @@ The play skips the join on a VM that is on the tailnet. Then it checks that the 
 
 Name the Service of a tool that each cluster can run with the cluster, such as `svc:argocd-o11y`.
 
-## Naming Convention
-
-| Pattern                       | Example                        | Purpose             |
-| ----------------------------- | ------------------------------ | ------------------- |
-| `ops-k3s-<cluster>-operator`  | `ops-k3s-backoffice-operator`  | Kubernetes operator |
-| `ops-k3s-<cluster>-<service>` | `ops-k3s-backoffice-<service>` | Service ingress     |
-
-## Configuration
-
-| Cluster          | Path                                          |
-| ---------------- | --------------------------------------------- |
-| backoffice-tools | `k3s/ops-backoffice-tools/cluster/tailscale/` |
-
 ## Management
 
 **Admin Console:** https://login.tailscale.com/admin/machines
-
-**Install or upgrade the operator:** [`ops-backoffice-tools.md`](./ops-backoffice-tools.md#tailscale-operator).
