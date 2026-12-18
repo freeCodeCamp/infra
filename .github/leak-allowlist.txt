@@ -13,3 +13,9 @@ k3s/ops-o11y-vultr/cluster/coredns/coredns-custom.yaml|100\.100\.100\.100|Tailsc
 .github/workflows/ansible--test.yml|192\.169\.0\.0/16|public range that the range check refuses
 ansible/tests/play-test--7-inventory-groups.yml|10\.99\.0\.0/24|test VPC range of the range check, not the real range
 docs/infra-guides/ansible.md|10\.99\.0\.0/24|test VPC range of the CI tests, not the real range
+docs/architecture/clusters.md|10\.4[23]\.0\.0/16|K3s default cluster-cidr and service-cidr
+docs/architecture/dns.md|10\.43\.0\.10|K3s default cluster DNS address
+docs/architecture/dns.md|100\.100\.100\.100|Tailscale MagicDNS resolver, same on every tailnet
+docs/architecture/private-network.md|10\.4[23]\.0\.0/16|K3s default cluster-cidr and service-cidr
+docs/architecture/private-network.md|100\.64\.0\.0/10|Tailscale CGNAT range, generic
+docs/architecture/private-network.md|10\.60\.0\.0/16|Docker Swarm overlay address pool, inside each host only, not the VPC range
