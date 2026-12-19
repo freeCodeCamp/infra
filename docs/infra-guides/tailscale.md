@@ -21,6 +21,17 @@ The play skips the join on a VM that is on the tailnet. Then it checks that the 
 5. If the VM runs Docker containers, recreate each Swarm service that has a task on it: `docker --context vultr service update --force <service>`. A container keeps the DNS servers that it got when Docker created it.
 6. If the VM serves a Tailscale Service, run the play of that Service again. Then, in **Services**, approve the new device. The new join makes a new device.
 
+## Change the Tags of a Host
+
+Use this procedure to move a host that is on the tailnet to `tag:server`. The host keeps its device, so it needs no new approval for its Services.
+
+Do not remove the old tag from the policy before step 4 passes. A host that still lists a removed tag in `AdvertiseTags` can fail its next login.
+
+1. In the admin console, open **Machines**, then the actions menu of the host, then **Edit ACL tags…**. Set `tag:server` as the only tag and click **Save**.
+2. On the host, set the same tag in the local settings. Restate the other flags of the join: `sudo tailscale up --advertise-tags=tag:server --accept-dns=false --ssh=false --hostname=<host>`.
+3. If the host serves a Tailscale Service, advertise each Service again: `sudo tailscale serve advertise <svc:name>`. Step 2 clears the list of advertised Services.
+4. Check the result: `tailscale debug prefs` shows only `tag:server` in `AdvertiseTags` and each Service in `AdvertiseServices`.
+
 ## Services
 
 | Service              | Host                    | Purpose                                                               |

@@ -69,7 +69,6 @@ flowchart LR
   ops -->|"all ports"| tagged
   adm -->|"all ports"| server
   adm -->|"all ports"| services
-  adm -->|"all ports"| retired["tag:added-by-ops<br/>tag:deployment-tgt<br/>(retired)"]
   mem -->|"443 only"| pages
   mem -->|"own devices only"| own
   ci -->|"443 only"| wh
@@ -77,7 +76,7 @@ flowchart LR
 ```
 
 - `group:ops` has one member. It reaches every tagged device on every port.
-- The owner and the admins reach `tag:server` and `tag:services` on every port. They also reach the two retired tags, `tag:added-by-ops` and `tag:deployment-tgt`, which no device carries. These grants keep a host reachable if it logs in again with an old local tag.
+- The owner and the admins reach `tag:server` and `tag:services` on every port.
 - A member reaches the three Service pages on port 443, and the own devices of the user. A member does not reach the devices of another member.
 - A job with `tag:ci` reaches only `svc:swarm-wh-vultr`, on port 443.
 - No grant lets a tagged device reach a member device.
