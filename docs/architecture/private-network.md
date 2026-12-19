@@ -57,28 +57,31 @@ The policy is the file `policy.hujson` in the repository `freeCodeCamp/tailscale
 ```mermaid
 flowchart LR
   ops["group:ops"]
-  mem["Members and admins"]
+  adm["Owner and admins"]
+  mem["Members"]
   ci["tag:ci<br/>(GitHub Actions job)"]
   tagged["All tagged devices"]
   server["tag:server"]
-  abo["tag:added-by-ops"]
   services["tag:services"]
+  pages["svc:grafana<br/>svc:argocd-o11y<br/>svc:alertmanager-o11y"]
   wh["svc:swarm-wh-vultr"]
   own["Member devices"]
   ops -->|"all ports"| tagged
-  mem -->|"all ports"| server
-  mem -->|"all ports"| abo
-  mem -->|"all ports"| services
+  adm -->|"all ports"| server
+  adm -->|"all ports"| services
+  adm -->|"all ports"| retired["tag:added-by-ops<br/>tag:deployment-tgt<br/>(retired)"]
+  mem -->|"443 only"| pages
   mem -->|"own devices only"| own
   ci -->|"443 only"| wh
   tagged -. "no grant" .-> own
 ```
 
 - `group:ops` has one member. It reaches every tagged device on every port.
-- A member or an admin reaches `tag:server`, `tag:added-by-ops` and `tag:services`, and the own devices of the user. A member does not reach the devices of another member.
+- The owner and the admins reach `tag:server` and `tag:services` on every port. They also reach the two retired tags, `tag:added-by-ops` and `tag:deployment-tgt`, which no device carries. These grants keep a host reachable if it logs in again with an old local tag.
+- A member reaches the three Service pages on port 443, and the own devices of the user. A member does not reach the devices of another member.
 - A job with `tag:ci` reaches only `svc:swarm-wh-vultr`, on port 443.
 - No grant lets a tagged device reach a member device.
-- The policy has `ssh` rules for Tailscale SSH. Tailscale SSH is off on every host, so these rules do not apply to OpenSSH. The network grants decide who reaches port 22.
+- The policy has no `ssh` rules, so Tailscale SSH accepts no connection. Tailscale SSH is off on every host. The network grants decide who reaches port 22 for OpenSSH.
 
 ## Tailscale Services
 
@@ -92,7 +95,7 @@ The steps to define and approve a Service are in [`ansible.md`](../infra-guides/
 
 ## Operator Access
 
-An operator reaches the hosts from a device that runs the Tailscale client. The client resolves the names `ops-vm-*` and `<name>.<tailnet>.ts.net`.
+An operator reaches the hosts from a device that runs the Tailscale client. The operator must be the owner, an admin or in `group:ops`. The client resolves the names `ops-vm-*` and `<name>.<tailnet>.ts.net`.
 
 ```mermaid
 flowchart LR
