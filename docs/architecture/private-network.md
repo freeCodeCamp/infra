@@ -135,7 +135,7 @@ sequenceDiagram
 - The environments are `stg-api`, `stg-clients`, `prd-api` and `prd-clients`.
 - The manager serves the Service to a local port. The `oncall` stack publishes the webhook on that port. See [`docker-swarm-oncall.md`](../infra-guides/docker-swarm-oncall.md).
 - Each call carries a shared secret in a header. The hook endpoints are `/hooks/run-gantry`, `/hooks/deploy-stg` and `/hooks/deploy-prd`.
-- `/hooks/deploy-stg` and `/hooks/deploy-prd` run `deploy_service.sh`, which runs `docker service update` to one image digest. `/hooks/run-gantry` runs Gantry. See [Deploy Hooks](../infra-guides/docker-swarm-oncall.md#deploy-hooks). The workflow and the trust credential names are not recorded in this repository. The [Gantry example](../infra-guides/docker-swarm-oncall.md#gha-integration) uses an OAuth client.
+- `/hooks/deploy-stg` and `/hooks/deploy-prd` run `deploy_service.sh`, which runs `docker service update` to one image digest. `/hooks/run-gantry` runs Gantry. See [Deploy Hooks](../infra-guides/docker-swarm-oncall.md#deploy-hooks). The workflow and the trust credential names are not recorded in this repository. The [Gantry example](../infra-guides/docker-swarm-oncall.md#gha-integration) uses an OIDC trust credential, as the deploy workflows do.
 
 ## Device Lifecycle
 

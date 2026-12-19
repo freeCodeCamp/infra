@@ -306,10 +306,10 @@ Trigger an on-demand Gantry update from a GitHub Actions workflow using an ephem
 
 ```yaml
 - name: Setup and connect to Tailscale network
-  uses: tailscale/github-action@d1b6cd204f8dceda5b3eaad7f1f767be390056cd # v4.2.0
+  uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
   with:
-    oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-    oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+    oauth-client-id: ${{ vars.TS_WIF_CLIENT_ID }}
+    audience: ${{ vars.TS_WIF_AUDIENCE }}
     hostname: gha-${{ env.STACK_NAME }}-deploy-${{ github.run_id }}
     tags: tag:ci
     version: latest
@@ -342,7 +342,11 @@ Trigger an on-demand Gantry update from a GitHub Actions workflow using an ephem
 
 The hook waits for Gantry and returns its real result. The Gantry job runs with `--restart-condition none`, and `run_gantry.sh` polls its task state every 5 s (`GANTRY_JOB_POLL`). It answers 200 when the task is `Complete`, and 500 with the Gantry log when the task is `Failed`, `Rejected` or `Shutdown`. After 330 s (`GANTRY_JOB_DEADLINE`) it answers 500 with `Gantry still running after 330 s; result unknown` and leaves the job running; the job name is in the output. A wrong secret gets 403. The curl in the deploy job waits up to 360 s, so the job needs a `timeout-minutes` above 6. Roll out the callers with `--max-time 360` first (they are harmless against the old hook), then redeploy the oncall stack with the new hook; the reverse order makes every deploy job fail with curl exit 28.
 
-**Required GHA secrets:** `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `WEBHOOK_HOST` (Tailscale hostname: `swarm-wh-vultr.<tailnet>.ts.net`), `WEBHOOK_SECRET`
+**Required GHA settings:**
+
+- The job permission `id-token: write`.
+- The GitHub environment variables `TS_WIF_CLIENT_ID` and `TS_WIF_AUDIENCE`. They come from a Tailscale OIDC trust credential with the tag `tag:ci`.
+- The secrets `WEBHOOK_HOST` (Tailscale hostname: `swarm-wh-vultr.<tailnet>.ts.net`) and `WEBHOOK_SECRET`.
 
 ## Deploy Hooks
 
