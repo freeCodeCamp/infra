@@ -9,8 +9,8 @@ log_level=${5:-}
 release=${6:-}
 release_sha256=${7:-}
 
-deadline=${DEPLOY_DEADLINE:-900}
-case "$deadline" in '' | *[!0-9]*) deadline=900 ;; esac
+deadline=${DEPLOY_DEADLINE:-1500}
+case "$deadline" in '' | *[!0-9]*) deadline=1500 ;; esac
 poll=${DEPLOY_POLL:-2}
 case "$poll" in '' | *[!0-9]*) poll=2 ;; esac
 

@@ -369,11 +369,11 @@ The hook answers:
 
 - 200 when the update completes, or when the service already runs the request.
 - 500 with the reason when the script refuses the request, the update rolls back or pauses, or the service does not exist. A missing service needs a stack deploy from the CLI: see [API](docker-swarm-api.md#change-a-secret-or-the-stack-file) and [Clients](docker-swarm.md#deploy-a-client-stack-from-the-cli).
-- 500 with `result unknown after 900 s` when the update runs longer than `DEPLOY_DEADLINE` (900 s). The update continues. Read its state with `docker service inspect <service>`.
+- 500 with `result unknown after 1500 s` when the update runs longer than `DEPLOY_DEADLINE` (1500 s). The update continues. Read its state with `docker service inspect <service>`.
 - 500 with `a rollout of this request still runs` when an earlier call for the same request has not finished.
 - 403 when the secret is wrong.
 
-A workflow that calls a hook sends the secret from the GitHub secret `DEPLOY_HOOK_SECRET` of its environment. A call to a client service can take up to 900 s, so set the curl `--max-time` and the job `timeout-minutes` above that.
+A workflow that calls a hook sends the secret from the GitHub secret `DEPLOY_HOOK_SECRET` of its environment. A call to a client service can take up to 1500 s, so set the curl `--max-time` and the job `timeout-minutes` above that.
 
 ## Testing Webhook
 
