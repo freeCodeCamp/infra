@@ -73,7 +73,7 @@ Platform-wide envelopes are `<scope>/.env.enc`. Cluster-local envelopes are `k3s
 
 | Envelope                                                                    | Consumer                                                                                                               |
 | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `global/.env.enc`, `r2-read/.env.enc`                                       | root `.envrc`                                                                                                          |
+| `global/.env.enc`, `r2-read/.env.enc`                                       | root `.envrc`, `cf-origin-records/.envrc` ¹                                                                            |
 | `tfstate/.env.enc`                                                          | `terraform/{vultr-base,*-vultr}/.envrc`, `cf-origin-records/.envrc`, `terraform-cloudflare/.envrc` ¹                   |
 | `vultr/.env.enc`                                                            | `ansible/.envrc`, `terraform/{vultr-base,*-vultr}/.envrc`, `cf-origin-records/.envrc`, `terraform-cloudflare/.envrc` ¹ |
 | `cloudflare/.env.enc`                                                       | `cf-origin-records/.envrc`, `terraform-cloudflare/.envrc` ¹                                                            |
