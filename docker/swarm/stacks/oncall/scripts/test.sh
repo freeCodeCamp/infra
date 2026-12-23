@@ -901,7 +901,7 @@ check "deploy api sets the digest" "$(update_has "--image $api_new")" 1
 check "deploy api sets the version" "$(update_has "--env-add DEPLOYMENT_VERSION=$new_version")" 1
 check "deploy api sets the log level" "$(update_has '--env-add FCC_API_LOG_LEVEL=info')" 1
 check "deploy api sets no client env" "$(update_has 'CLIENT_RELEASE')" 0
-check "deploy api runs under the default deadline" "$(grep -c '^timeout 900$' "$log")" 1
+check "deploy api runs under the default deadline" "$(grep -c '^timeout 1500$' "$log")" 1
 check "deploy api prints no other env value" "$(said 'secret-value')" 0
 
 fake="FAKE_IMAGE=$client_repo:$old_version@$old_digest FAKE_IMAGE_AFTER=$client_new FAKE_ENV=CLIENT_LANG=eng"

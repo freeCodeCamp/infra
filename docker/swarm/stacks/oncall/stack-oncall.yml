@@ -309,7 +309,7 @@ configs:
     name: oncall_run_gantry_v3
     file: ./run_gantry.sh
   deploy_service:
-    name: oncall_deploy_service_v2
+    name: oncall_deploy_service_v3
     file: ./deploy_service.sh
   scripts_lib:
     name: oncall_scripts_lib_v3
