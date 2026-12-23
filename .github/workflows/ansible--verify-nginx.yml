@@ -83,6 +83,9 @@ jobs:
   verify_nginx:
     name: Verify NGINX
     runs-on: ubuntu-latest
+    environment:
+      name: fleet
+      deployment: false
     env:
       VULTR_API_KEY: ${{ secrets.VULTR_API_KEY }}
       REPORT: ${{ github.workspace }}/nginx-verify.json

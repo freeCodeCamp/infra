@@ -15,6 +15,9 @@ jobs:
   cleanup:
     name: Snapshot Cleanup
     runs-on: ubuntu-latest
+    environment:
+      name: fleet
+      deployment: false
     timeout-minutes: 15
     permissions:
       contents: read

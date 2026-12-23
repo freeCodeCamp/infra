@@ -73,6 +73,9 @@ jobs:
   run_playbook:
     name: Run Play
     runs-on: ubuntu-latest
+    environment:
+      name: fleet
+      deployment: false
     permissions: {}
     env:
       VULTR_API_KEY: ${{ secrets.VULTR_API_KEY }}
