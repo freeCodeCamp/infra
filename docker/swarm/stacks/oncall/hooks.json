@@ -35,6 +35,31 @@
     ]
   },
   {
+    "id": "run-gantry-stg",
+    "execute-command": "/run_gantry.sh",
+    "command-working-directory": "/",
+    "include-command-output-in-response": true,
+    "include-command-output-in-response-on-error": true,
+    "trigger-rule-mismatch-http-response-code": 403,
+    "trigger-rule": {
+      "match": {
+        "type": "value",
+        "value": "{{ getenv "DEPLOY_STG_SECRET" | js }}",
+        "parameter": {
+          "source": "header",
+          "name": "X-Webhook-Secret"
+        }
+      }
+    },
+    "pass-environment-to-command": [
+      {
+        "source": "string",
+        "name": "name=stg-socrates_svc-socrates",
+        "envname": "GANTRY_SERVICES_FILTERS"
+      }
+    ]
+  },
+  {
     "id": "deploy-stg",
     "execute-command": "/deploy_service.sh",
     "command-working-directory": "/",

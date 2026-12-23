@@ -26,8 +26,6 @@ services:
         parallelism: 1
         delay: 10s
         failure_action: rollback
-      labels:
-        - org.freecodecamp.autoupdate=true
 
 networks:
   default:

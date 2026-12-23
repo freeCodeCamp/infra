@@ -23,11 +23,11 @@ Each environment has 3 servers of each type, such as `stg-vm-api-1`. Each app se
 | --- | --- | --- | --- |
 | `<env>-api` | `api/stack-api.yml` | [Release](../runbooks/release.md) | [Deploy the API](../runbooks/deploy-api.md) |
 | `<env>-client-<lang>` | `client/stack-client.yml` | [Release](../runbooks/release.md) | [Deploy a client](../runbooks/deploy-client.md) |
-| `<env>-news` | `news/stack-news.yml`, and `news/stack-news.prd.yml` for English | Gantry, or [a deploy](../runbooks/deploy-news.md) on staging | [Deploy News](../runbooks/deploy-news.md) |
-| `<env>-socrates` | `socrates/stack-socrates.yml` | Gantry | [Deploy Socrates](../runbooks/deploy-socrates.md) |
+| `<env>-news` | `news/stack-news.yml`, and `news/stack-news.prd.yml` for English | A workflow through Gantry for English, or [a deploy](../runbooks/deploy-news.md) | [Deploy News](../runbooks/deploy-news.md) |
+| `<env>-socrates` | `socrates/stack-socrates.yml` | A workflow through Gantry, or [a deploy](../runbooks/deploy-socrates.md) | [Deploy Socrates](../runbooks/deploy-socrates.md) |
 | `oncall` | `oncall/stack-oncall.yml` | A deploy | [Deploy the oncall stack](../runbooks/deploy-oncall.md) |
 
-**Gantry** is the updater in the [oncall stack](oncall.md). At minute 45 of each hour, and when a workflow asks, it starts the newest `latest` image of News and Socrates. The hourly run does not touch `stg-news`.
+**Gantry** is the updater in the [oncall stack](oncall.md). It runs only when a workflow or a person calls its [hook](oncall.md#deploy-hooks). It then starts the newest `latest` image of the named News or Socrates services. It does not run on a schedule.
 
 ## Ports
 

@@ -65,7 +65,13 @@ sh docker/swarm/stacks/oncall/scripts/test.sh
    **You see:** `1/1` for `svc-webhook`, `svc-chat-relay` and `svc-cronjob`.\
    **If not:** wait a minute and look again, then go to [Problems](#problems).
 
-3. If you changed a schedule, check that the scheduler has it.
+3. If you deleted a service from the stack file, remove it. A stack deploy does not remove it.
+
+   ```bash
+   docker --context vultr service rm oncall_<service>
+   ```
+
+4. If you changed a schedule, check that the scheduler has it.
 
    ```bash
    docker --context vultr service logs --raw oncall_svc-cronjob
@@ -73,8 +79,8 @@ sh docker/swarm/stacks/oncall/scripts/test.sh
 
    **You see:** an `Add cronjob` line for each scheduled job.
 
-4. **If an old `GITHUB_DISPATCH_TOKEN` leaked,** revoke it in GitHub.
-5. If you changed a secret, commit and push the file in `infra-secrets`.
+5. **If an old `GITHUB_DISPATCH_TOKEN` leaked,** revoke it in GitHub.
+6. If you changed a secret, commit and push the file in `infra-secrets`.
 
 ## Rollback
 

@@ -12,8 +12,6 @@ x-deploy-config: &deploy-config
       parallelism: 1
       delay: 10s
       failure_action: rollback
-    labels:
-      - org.freecodecamp.autoupdate=true
 
 x-health-config: &health-config
   healthcheck:

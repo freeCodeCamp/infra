@@ -2,7 +2,7 @@
 
 Apply a change of a News stack file, or start the newest News images on staging.
 
-New English articles need no deploy: [`deploy-eng.yml`](https://github.com/freeCodeCamp/news/actions/workflows/deploy-eng.yml) publishes them every 3 hours. No workflow builds the translated sites.
+New English articles need no deploy: [`deploy-eng.yml`](https://github.com/freeCodeCamp/news/actions/workflows/deploy-eng.yml) publishes them every 3 hours. No workflow builds the translated sites. A new image of a translated site starts only when you deploy its stack file, or [call `run-gantry`](../guides/oncall.md#deploy-hooks) by hand.
 
 **[Staging](#1-staging)** → **[Review](#2-review)** → **[Production](#3-production)** · **[Rollback](#rollback)** · **[Problems](#problems)**
 
@@ -76,7 +76,7 @@ DOCKER_REGISTRY=registry.digitalocean.com/<registry> DEPLOYMENT_ENV=dev docker -
 
 2. Remove the cause.
    - **A bad stack file:** revert it. If you do not, the next deploy uses it again.
-   - **A bad English build:** revert the change in `freeCodeCamp/news`, then run `deploy-eng.yml`. Production starts the newest image again at minute 45 of each hour, so the rollback holds only until then.
+   - **A bad English build:** revert the change in `freeCodeCamp/news`, then run `deploy-eng.yml`. It also runs every 3 hours, so the rollback holds only until its next run.
 
 ## Problems
 

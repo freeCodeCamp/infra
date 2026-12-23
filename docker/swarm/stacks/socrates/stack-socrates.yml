@@ -23,8 +23,6 @@ x-deploy-config: &deploy-config
         memory: 512M
     restart_policy:
       condition: any
-    labels:
-      - org.freecodecamp.autoupdate=true
   extra_hosts:
     - "host.docker.internal:host-gateway"
   healthcheck:
