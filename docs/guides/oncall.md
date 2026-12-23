@@ -7,10 +7,9 @@ flowchart LR
   gha["Deploy workflows"] --> hook["svc-webhook"]
   hook -->|"API and clients"| swarm["Swarm services"]
   hook -->|"News and Socrates"| gantry["Gantry"]
-  cron["svc-cronjob"] -->|"each hour"| gantry
   gantry --> swarm
   gantry --> relay["svc-chat-relay"] --> chat["Google Chat"]
-  cron --> disp["Dispatchers"] --> gh["GitHub workflows"]
+  cron["svc-cronjob"] --> disp["Dispatchers"] --> gh["GitHub workflows"]
   cron --> wd["Watchdogs"]
   disp -.->|"on a problem"| chat
   wd -.->|"on a problem"| chat
@@ -32,7 +31,6 @@ All times are UTC. The stack file is [`stack-oncall.yml`](../../docker/swarm/sta
 | `svc-cronjob` | Starts the scheduled jobs | Always on |
 | `svc-webhook` | Receives the [deploy hooks](#deploy-hooks) | Always on |
 | `svc-chat-relay` | Posts the Gantry results to Chat | Always on |
-| `svc-update` | Gantry: updates each service with the label `org.freecodecamp.autoupdate`, except `stg-news` | Each hour, minute 45 |
 | `svc-dispatch-news-eng` | Starts the English News deploy | Every 3 hours, minute 5 |
 | `svc-dispatch-housekeeping` | Starts the [housekeeping](ansible.md) workflow | Wed and Sat, 01:30 |
 | `svc-dispatch-docr-gc` | Starts the registry cleanup workflow | Wed and Sat, 03:30 |
@@ -68,9 +66,12 @@ The address is `https://swarm-wh-vultr.<tailnet>.ts.net`. Each call sends its se
 | Hook | Used by | What it does | Time limit |
 | --- | --- | --- | --- |
 | `/hooks/deploy-stg`, `/hooks/deploy-prd` | API and client workflows | Sets one service to one exact image | 1500 s |
-| `/hooks/run-gantry` | News and Socrates workflows | Updates the named services to the newest image of their tag | 330 s |
+| `/hooks/run-gantry` | News and Socrates production workflows | Updates the named services to the newest image of their tag | 330 s |
+| `/hooks/run-gantry-stg` | Socrates staging workflow | Updates only Socrates staging. It ignores the body. | 330 s |
 
 A hook does not change a secret or a stack file, and it does not create a service. For those, use the deploy page of the app.
+
+Gantry has no schedule of its own. If a `run-gantry` or `run-gantry-stg` call fails, the old image stays until the next call. Run the workflow again.
 
 | Answer | Meaning | Do this |
 | --- | --- | --- |
@@ -108,7 +109,7 @@ Copy the steps of [`deploy-eng.yml`](https://github.com/freeCodeCamp/news/blob/m
 
 - The permission `id-token: write`.
 - The variables `TS_WIF_CLIENT_ID` and `TS_WIF_AUDIENCE`, from a Tailscale OIDC credential with the tag `tag:ci`.
-- The secret `WEBHOOK_HOST`, and `WEBHOOK_SECRET` for `run-gantry` or `DEPLOY_HOOK_SECRET` for `deploy-*`.
+- The secret `WEBHOOK_HOST`, and `WEBHOOK_SECRET` for `run-gantry` and `run-gantry-stg`, or `DEPLOY_HOOK_SECRET` for `deploy-*`.
 - A `curl --max-time` above the time limit of the hook, and a `timeout-minutes` above that.
 
 </details>
@@ -151,13 +152,13 @@ These are in `../infra-secrets/docker/oldeworld/oncall.enc.env`. When you change
 
 | Name | Opens | Other copy |
 | --- | --- | --- |
-| `DEPLOY_STG_SECRET` | `/hooks/deploy-stg` | `DEPLOY_HOOK_SECRET` in the environments `stg-api` and `stg-clients` of `freeCodeCamp/freeCodeCamp` |
+| `DEPLOY_STG_SECRET` | `/hooks/deploy-stg`, `/hooks/run-gantry-stg` | `DEPLOY_HOOK_SECRET` in the environments `stg-api` and `stg-clients` of `freeCodeCamp/freeCodeCamp`. `WEBHOOK_SECRET` in the environment `stg-socrates` of `socrates`. |
 | `DEPLOY_PRD_SECRET` | `/hooks/deploy-prd` | `DEPLOY_HOOK_SECRET` in the environments `prd-api` and `prd-clients` |
-| `WEBHOOK_SECRET` | `/hooks/run-gantry` | GitHub secret `WEBHOOK_SECRET` of `news` and `socrates` |
+| `WEBHOOK_SECRET` | `/hooks/run-gantry` | `WEBHOOK_SECRET` in the environments `prd-news` of `news` and `prd-socrates` of `socrates` |
 | `GITHUB_DISPATCH_TOKEN` | The scheduled GitHub workflows | None. It is a fine-grained token of the bot account, with Actions read and write on `news` and `infra` only. |
 | `GOOGLE_CHAT_WEBHOOK` | The Chat space | The Docker secret `chat_webhook`: [Rotate credentials](../runbooks/rotate-credentials.md#chat-webhooks) |
 
-Use a different value for each hook, so that a staging secret cannot open production.
+Use a different value for each secret, so that a staging secret cannot open production.
 
 A person with Docker access on the manager can read all of these. Replace them when you remove that access.
 
@@ -167,7 +168,7 @@ The stack also has the Docker secret `chat_webhook_drill`, for the drill space. 
 
 Each message is one card. Its icon is ✅ for ok, ⚠️ for a warning and 🔴 for a failure. [`chat.sh`](../../.github/actions/notify-chat/chat.sh) makes every card, for this stack and for the GitHub workflows. Do not post in another format.
 
-Gantry posts only when it updated a service or failed. The subject is `hourly`, or `webhook` for a call from a workflow.
+Gantry posts only when it updated a service or failed. The subject is `webhook`.
 
 ## Logs
 

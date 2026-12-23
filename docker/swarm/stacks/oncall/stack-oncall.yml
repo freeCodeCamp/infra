@@ -180,45 +180,6 @@ services:
         constraints:
           - "node.role == manager"
 
-  svc-update:
-    image: shizunge/gantry:2026.0415.1
-    environment:
-      - "TZ=UTC"
-      - "GANTRY_NODE_NAME={{.Node.Hostname}}"
-      - "GANTRY_SLEEP_SECONDS=0"
-      - "GANTRY_LOG_LEVEL=INFO"
-      - "GANTRY_SERVICES_FILTERS=label=org.freecodecamp.autoupdate"
-      - "GANTRY_SERVICES_EXCLUDED_FILTERS=name=stg-news"
-      - "GANTRY_UPDATE_NUM_WORKERS=3"
-      - "GANTRY_MANIFEST_NUM_WORKERS=5"
-      - "GANTRY_MANIFEST_CMD=buildx"
-      - "GANTRY_CLEANUP_IMAGES=true"
-      - "GANTRY_ROLLBACK_ON_FAILURE=true"
-      - "GANTRY_UPDATE_TIMEOUT_SECONDS=300"
-      - "GANTRY_UPDATE_OPTIONS=--with-registry-auth"
-      - "GANTRY_NOTIFICATION_APPRISE_URL=http://svc-chat-relay:9000/hooks/gantry?trigger=hourly"
-      - "GANTRY_NOTIFICATION_CONDITION=on-change"
-    volumes:
-      - "/var/run/docker.sock:/var/run/docker.sock"
-      - "/home/freecodecamp/.docker:/root/.docker"
-    <<: *logging-config
-    deploy:
-      mode: replicated
-      replicas: 0
-      restart_policy:
-        condition: none
-      labels:
-        - "swarm.cronjob.enable=true"
-        - "swarm.cronjob.replicas=1"
-        # Fire every hour, on the 45th minute mark
-        - "swarm.cronjob.schedule=0 45 0/1 * * *"
-        # Fire every 1 minute -- for testing
-        # - "swarm.cronjob.schedule=* * * * *"
-        - "swarm.cronjob.skip-running=true"
-      placement:
-        constraints:
-          - "node.role == manager"
-
   svc-chat-relay:
     image: lwlook/webhook@sha256:93f708c6c0d6469b4a0f7f654d5f25054e54dccba1cf316a1d7e48e2be736c9a
     command:
@@ -303,7 +264,7 @@ secrets:
 
 configs:
   hooks_json:
-    name: oncall_hooks_json_v2
+    name: oncall_hooks_json_v3
     file: ./hooks.json
   run_gantry:
     name: oncall_run_gantry_v3

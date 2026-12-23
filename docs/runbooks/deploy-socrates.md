@@ -4,6 +4,8 @@ Change a secret or a setting on staging, check it, then change it on production.
 
 To ship new code, run [`deploy-api.yml`](https://github.com/freeCodeCamp/socrates/actions/workflows/deploy-api.yml) in `freeCodeCamp/socrates`: on `prod-staging` first, then on `prod-current`.
 
+The staging run calls [`run-gantry-stg`](../guides/oncall.md#deploy-hooks), which updates only Socrates staging. The GitHub environment `stg-socrates` holds `DEPLOY_STG_SECRET` under the name `WEBHOOK_SECRET`. The environment `prd-socrates` holds the `run-gantry` secret.
+
 **[Staging](#1-staging)** → **[Review](#2-review)** → **[Production](#3-production)** · **[Rollback](#rollback)** · **[Problems](#problems)**
 
 ## Before you start
@@ -85,7 +87,7 @@ If you changed `stack-socrates.yml` and no secret, start at step 2.
 
 3. Get a hint again.
 
-   **If it does not work:** a new image arrived after your deploy, and the rollback removed only that image. Deploy again with the old value.
+   **If it does not work:** a workflow started a new image after your deploy, and the rollback removed only that image. Deploy again with the old value.
 
 ## Problems
 
