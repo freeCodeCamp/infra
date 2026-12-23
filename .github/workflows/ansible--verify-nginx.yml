@@ -131,6 +131,13 @@ jobs:
               exit 1
               ;;
           esac
+          case "$VERBOSITY" in
+            '' | -v | -vv | -vvv | -vvvv) ;;
+            *)
+              echo "::error::verbosity must be empty or -v to -vvvv"
+              exit 1
+              ;;
+          esac
 
           extra_args=()
           if [ -n "$VERBOSITY" ]; then

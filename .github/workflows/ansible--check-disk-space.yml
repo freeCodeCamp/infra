@@ -101,6 +101,29 @@ jobs:
               exit 1
               ;;
           esac
+          case "$THRESHOLD" in
+            '' | *[!0-9]*)
+              echo "::error::threshold must be a non-negative integer"
+              exit 1
+              ;;
+          esac
+          case "$INODE_THRESHOLD" in
+            '' | *[!0-9]*)
+              echo "::error::inode_threshold must be a non-negative integer"
+              exit 1
+              ;;
+          esac
+          case "$VERBOSITY" in
+            '' | -v | -vv | -vvv | -vvvv) ;;
+            *)
+              echo "::error::verbosity must be empty or -v to -vvvv"
+              exit 1
+              ;;
+          esac
+          extra_args=()
+          if [ -n "$VERBOSITY" ]; then
+            extra_args+=("$VERBOSITY")
+          fi
           case "$PROVIDER" in
             vultr)
               inventory=(-i inventory/vultr.yml -i inventory/constructed.yml)
@@ -117,4 +140,4 @@ jobs:
           -e variable_host="$HOSTS" \
           -e variable_disk_threshold="$THRESHOLD" \
           -e variable_inode_threshold="$INODE_THRESHOLD" \
-          "$VERBOSITY"
+          "${extra_args[@]}"
