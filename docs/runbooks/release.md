@@ -144,7 +144,7 @@ docker --context vultr service rollback prd-client-ara_web
 
 </details>
 
-**How long an old release stays:** the registry cleanup keeps the last 3 images of each app, and each image from the last 7 days. R2 deletes a client release after 60 days.
+**How long an old release stays:** the registry cleanup keeps the last 10 images of each app, and each image from the last 7 days. R2 deletes a client release after 60 days.
 
 ## Hotfix
 
