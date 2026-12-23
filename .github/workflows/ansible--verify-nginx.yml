@@ -83,6 +83,9 @@ jobs:
   verify_nginx:
     name: Verify NGINX
     runs-on: ubuntu-latest
+    environment:
+      name: fleet
+      deployment: false
     env:
       VULTR_API_KEY: ${{ secrets.VULTR_API_KEY }}
       REPORT: ${{ github.workspace }}/nginx-verify.json
@@ -128,6 +131,13 @@ jobs:
           case "$NGINX_PORT" in
             '' | *[!0-9]*)
               echo "::error::nginx_port must be a non-negative integer"
+              exit 1
+              ;;
+          esac
+          case "$VERBOSITY" in
+            '' | -v | -vv | -vvv | -vvvv) ;;
+            *)
+              echo "::error::verbosity must be empty or -v to -vvvv"
               exit 1
               ;;
           esac
