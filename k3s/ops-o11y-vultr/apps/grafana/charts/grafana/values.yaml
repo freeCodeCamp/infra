@@ -46,7 +46,7 @@ grafana.ini:
     enabled: false
   security:
     cookie_secure: true
-  # vmalertmanager is the only Alertmanager: docs/infra-guides/o11y-alerting.md.
+  # vmalertmanager is the only Alertmanager: docs/guides/alerting.md.
   unified_alerting:
     enabled: false
   dashboards:

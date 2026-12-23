@@ -1,175 +1,109 @@
 # Clusters
 
-This page describes the two k3s clusters: what they run, how traffic enters, what leaves, and how Argo CD builds `ops-o11y-vultr`.
+We run two k3s clusters. One watches everything, and one runs internal tools.
 
-Related pages: [architecture overview](./README.md), [public traffic](./public-traffic.md), [private network](./private-network.md), [DNS](./dns.md) and [data flows](./data-flows.md).
+**[o11y](#ops-o11y-vultr)** · **[Backoffice](#ops-backoffice-tools)** · **[Argo CD](#how-a-change-reaches-the-o11y-cluster)** · **[Files](#where-the-files-are)**
 
-## Comparison
+## At a glance
 
-| Item                    | ops-o11y-vultr                                                                 | ops-backoffice-tools                                                                  |
-| ----------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| Provider                | Vultr                                                                          | DigitalOcean                                                                          |
-| Purpose                 | Metrics, logs, alerts, Argo CD                                                 | Internal tools (legacy)                                                               |
-| Nodes                   | 3 VMs: `ops-vm-o11y-1` to `ops-vm-o11y-3`                                      | 3 droplets: `ops-vm-tools-k3s-nyc3-01` to `-03` (4 vCPU, 8 GB)                        |
-| k3s version             | v1.36.4+k3s1                                                                   | v1.32.11+k3s1                                                                         |
-| Pod CIDR                | `10.42.0.0/16`, one /24 for each node                                          | `10.42.0.0/16`, one /24 for each node                                                 |
-| Service CIDR            | `10.43.0.0/16`                                                                 | `10.43.0.0/16`                                                                        |
-| Network plug-in         | flannel, backend `vxlan`                                                       | flannel, backend `vxlan`                                                              |
-| Ingress                 | Tailscale Services for the UIs. A `vmauth` NodePort for log and metric intake. | Traefik NodePorts for HTTP and HTTPS behind the load balancer `ops-lb-tools-k3s-nyc3` |
-| How operators reach UIs | Tailscale Services `grafana`, `argocd-o11y`, `alertmanager-o11y`               | Public hostnames of Appsmith and Outline. Longhorn UI by port-forward.                |
-| GitOps                  | Yes. Argo CD app-of-apps.                                                      | No. Run `kubectl apply -k` by hand.                                                   |
+| | `ops-o11y-vultr` | `ops-backoffice-tools` |
+| --- | --- | --- |
+| Purpose | Metrics, logs and alerts | Appsmith and Outline |
+| Provider | Vultr | DigitalOcean |
+| Nodes | 3 VMs: `ops-vm-o11y-1` to `-3` | 3 droplets: `ops-vm-tools-k3s-nyc3-01` to `-03`, each 4 vCPU, 8 GB, 160 GB |
+| k3s | v1.36.4+k3s1 | v1.32.11+k3s1 |
+| How to change it | Merge to `main`. Argo CD applies it. | Run `kubectl` by hand: [Backoffice tools](../runbooks/backoffice.md) |
+| How people reach it | The tailnet | Public hostnames, through Cloudflare |
+| Storage | The disk of each node | Longhorn, 2 copies of each volume |
+| Backup | [Each night, to R2](../runbooks/restore-o11y.md#backups) | Each day at 02:00 UTC, to Spaces. The last 7 stay. |
+| k3s install | `play-k3s--servers.yml` | Not in this repository |
 
-Sources: [`k3s-general.md`](../infra-guides/k3s-general.md), [`ops-backoffice-tools.md`](../infra-guides/ops-backoffice-tools.md) and the Ansible group variables in [`ops_o11y_vultr.yml`](../../ansible/inventory/group_vars/ops_o11y_vultr.yml). The versions, the CIDRs and the flannel backend were read from the live clusters (probed 2026-12-18 with `kubectl get nodes -o jsonpath`).
-
-The o11y cluster uses k3s with `servicelb` disabled. The `kube-proxy` setting `nodeport-addresses` limits NodePorts to the tailnet CIDR and the VPC CIDR. The VPC CIDR is `<vpc-cidr>`.
+Both use the k3s network defaults: pods in `10.42.0.0/16`, with one /24 for each node, Services in `10.43.0.0/16`, and flannel with `vxlan`.
 
 ## ops-o11y-vultr
 
-The o11y cluster runs the telemetry store, the alert path, Grafana and Argo CD. Argo CD syncs everything except k3s itself and the Tailscale Services.
-
 ```mermaid
 flowchart LR
-  subgraph Operators
-    OP["Operator device"]
+  hosts["Vultr hosts<br/>Fluent Bit"] -->|"private network"| vmauth
+  you["You"] -->|"tailnet"| ui["Grafana, Argo CD,<br/>Alertmanager"]
+  subgraph cluster["ops-o11y-vultr"]
+    vmauth["vmauth"] --> vm["VictoriaMetrics<br/>metrics"]
+    vmauth --> vl["VictoriaLogs<br/>logs"]
+    vm --> ui
+    vl --> ui
   end
-  subgraph Vultr["Vultr VPC"]
-    FB["Fluent Bit on Vultr hosts"]
-    subgraph Cluster["ops-o11y-vultr"]
-      N1["ops-vm-o11y-1"]
-      N2["ops-vm-o11y-2"]
-      N3["ops-vm-o11y-3"]
-      subgraph O11y["namespace o11y"]
-        VMAUTH["vmauth NodePort"]
-        VM["VictoriaMetrics: vmagent, vminsert, vmstorage x3, vmselect"]
-        VL["VictoriaLogs: vlagent, vlogs-a, vlogs-b, vlogs-c"]
-        ALERT["vmalert, Alertmanager x3, calert"]
-        GRAF["Grafana"]
-        BB["blackbox exporter"]
-        WD["watchdog-checkin CronJob"]
-        BK["vmbackup and vlogs-backup CronJobs"]
-      end
-      ARGO["argocd: Argo CD, NodePorts for HTTP and HTTPS"]
-      ESO["external-secrets: ESO"]
-      KS["kube-system: CoreDNS, Traefik"]
-    end
-  end
-  OP -- "Tailscale Services" --> GRAF
-  OP -- "Tailscale Services" --> ARGO
-  OP -- "Tailscale Services" --> ALERT
-  FB -- "VPC, NodePort" --> VMAUTH
-  VMAUTH --> VM
-  VMAUTH --> VL
-  ESO -- "HTTPS" --> OPW["1Password"]
-  ARGO -- "HTTPS" --> GH["GitHub and Helm repositories"]
-  ALERT -- "HTTPS" --> GC["Google Chat"]
-  WD -- "HTTPS" --> SEN["Sentry cron monitor"]
-  BK -- "HTTPS" --> R2["Cloudflare R2"]
-  BB -- "HTTPS" --> PUB["Public sites"]
-  N1 --- N2
-  N2 --- N3
+  ui -->|"alerts"| chat["Google Chat"]
+  vm -->|"backups"| r2["Cloudflare R2"]
+  vl -->|"backups"| r2
 ```
 
-How traffic enters:
+- **Three of each store.** Each node has one `vmstorage` pod and one log store. Each metric is on two nodes, and each log is on all three. Metrics are kept for 6 months and logs for 14 days.
+- **Ways in.** The UIs are Tailscale Services: `grafana`, `argocd-o11y` and `alertmanager-o11y`. [`play-vultr--o11y-tailnet-services.yml`](../../ansible/play-vultr--o11y-tailnet-services.yml) publishes them. Hosts send their data to the port of `vmauth` on a node.
+- **No public UI.** Node ports answer only on the tailnet and the private network.
 
-- Operators reach three UIs through Tailscale Services: `grafana`, `argocd-o11y` and `alertmanager-o11y`. The play [`play-vultr--o11y-tailnet-services.yml`](../../ansible/play-vultr--o11y-tailnet-services.yml) publishes them. The list is in `o11y_tailnet_services` in [`ops_o11y_vultr.yml`](../../ansible/inventory/group_vars/ops_o11y_vultr.yml).
-- Argo CD also has NodePorts for HTTP and HTTPS.
-- Fluent Bit on the Vultr hosts sends logs and metrics to the `vmauth-o11y` NodePort over the VPC.
-- vmalert has no Tailscale Service. Use a port-forward. See [`o11y-alerting.md`](../infra-guides/o11y-alerting.md).
-
-What leaves the cluster:
-
-| Destination                        | Caller                           | Purpose                                         |
-| ---------------------------------- | -------------------------------- | ----------------------------------------------- |
-| 1Password                          | External Secrets Operator        | Read secrets                                    |
-| GitHub and Helm chart repositories | Argo CD                          | Read manifests and charts                       |
-| Google Chat                        | calert                           | Send alerts                                     |
-| Sentry                             | `watchdog-checkin` CronJob       | Send the dead-man check-in                      |
-| Cloudflare R2                      | vmbackup, vlogs-backup, k3s etcd | Store backups and snapshots                     |
-| Public sites                       | blackbox exporter                | Probe `freecodecamp.org` and `freecodecamp.dev` |
-
-The full dependency list is in [data flows](./data-flows.md#external-dependencies).
+[Alerting](../guides/alerting.md#open-the-uis) has the address of each UI. [Data flows](data-flows.md) shows what goes in and out.
 
 ## ops-backoffice-tools
 
-The backoffice cluster runs two apps and Longhorn storage. It has no GitOps.
+```mermaid
+flowchart LR
+  staff["Staff browser"] --> cf["Cloudflare"]
+  cf --> lb["Load balancer<br/>ops-lb-tools-k3s-nyc3"]
+  subgraph cluster["ops-backoffice-tools"]
+    traefik["Traefik"] --> apps["Appsmith and Outline"]
+    apps --> longhorn["Longhorn volumes"]
+  end
+  lb --> traefik
+  apps -->|"Appsmith data"| mongo["MongoDB Atlas"]
+  longhorn -->|"daily backup"| spaces["DigitalOcean Spaces"]
+```
+
+| App | Namespace | Copies | Volumes | Database |
+| --- | --- | --- | --- | --- |
+| Appsmith | `appsmith` | 1 | `appsmith-data`, 10 Gi | MongoDB Atlas |
+| Outline | `outline` | 1 | `outline-data`, 10 Gi, and `outline-postgres`, 10 Gi | PostgreSQL in the same pod |
+
+- The volume `appsmith-data` has the configuration and logs, not the application data. Its embedded Postgres has no tables.
+- The load balancer sends port 80 to node port 30080, and port 443 to 30443. It finds the nodes by the tag `tools_k3s`. Traefik ends the TLS connection, not the load balancer.
+- Each app has a `gateway.yaml` for Traefik. The DNS records are in Cloudflare, with the SSL mode Full (Strict).
+- Longhorn has no public address. [Backoffice tools](../runbooks/backoffice.md) has the port-forward.
+
+## How a change reaches the o11y cluster
+
+Argo CD reads `main` and makes the cluster match it. It removes what is no longer in git, and undoes a change that you make by hand.
 
 ```mermaid
 flowchart LR
-  USER["Staff browser"] --> CF["Cloudflare"]
-  CF --> LB["DigitalOcean load balancer ops-lb-tools-k3s-nyc3, 80 and 443 to NodePorts"]
-  subgraph Cluster["ops-backoffice-tools"]
-    N1["ops-vm-tools-k3s-nyc3-01"]
-    N2["ops-vm-tools-k3s-nyc3-02"]
-    N3["ops-vm-tools-k3s-nyc3-03"]
-    TR["Traefik in kube-system, HTTP and HTTPS NodePorts"]
-    GW["Gateway API"]
-    APPS["Appsmith and Outline"]
-    LH["Longhorn, 2 replicas"]
-  end
-  LB --> TR
-  TR --> GW
-  GW --> APPS
-  APPS --> LH
-  APPS -- "HTTPS" --> MONGO["MongoDB Atlas"]
-  LH -- "HTTPS, daily 02:00 UTC" --> SP["DigitalOcean Spaces"]
-  OPR["Operator"] -. "kubectl apply -k" .-> Cluster
+  pr["PR merged to main"] --> root["root application"]
+  root --> apps["apps/*/application.yaml<br/>8 applications"]
+  apps --> charts["Helm charts,<br/>with our values"]
+  apps --> manifests["Manifests in cluster/"]
 ```
 
-How traffic enters:
+| Application | Helm chart | Folder in `cluster/` | Namespace |
+| --- | --- | --- | --- |
+| `argocd` | `argo-cd` | | `argocd` |
+| `blackbox-exporter` | `prometheus-blackbox-exporter` | | `o11y` |
+| `cluster-dns` | | `coredns` | `kube-system` |
+| `descheduler` | `descheduler` | | `descheduler` |
+| `external-secrets` | `external-secrets` | `external-secrets` | `external-secrets` |
+| `grafana` | `grafana` | `grafana` | `o11y` |
+| `victoria-logs` | | `victoria-logs` | `o11y` |
+| `victoria-metrics` | `victoria-metrics-k8s-stack` | `victoria-metrics` | `o11y` |
 
-- The load balancer passes ports 80 and 443 to the Traefik HTTP and HTTPS NodePorts (passthrough).
-- Traefik routes with Gateway API objects of class `traefik`. Each app has a `gateway.yaml` under [`k3s/ops-backoffice-tools/apps/`](../../k3s/ops-backoffice-tools/apps/).
-- For the public records, see [DNS](./dns.md) and [public traffic](./public-traffic.md).
-- Longhorn has no ingress. Reach its UI with a port-forward to `svc/longhorn-frontend`.
+The chart version is `targetRevision` in each `application.yaml`. Argo CD does not manage k3s or the Tailscale Services: [Ansible](../guides/ansible.md) does.
 
-What leaves the cluster:
+## Where the files are
 
-| Destination         | Caller   | Purpose                                                  |
-| ------------------- | -------- | -------------------------------------------------------- |
-| DigitalOcean Spaces | Longhorn | Backups to `s3://net.freecodecamp.ops-k3s-backups@nyc3/` |
-| MongoDB Atlas       | Appsmith | Application data                                         |
-
-Outline uses a PostgreSQL sidecar in its own pod. The outbound calls of the apps to other services are not recorded in this repository.
-
-Appsmith (namespace `appsmith`) and Outline (namespace `outline`) each run 1 replica. The storage sizes are in [`k3s-general.md`](../infra-guides/k3s-general.md#architecture).
-
-Deployment steps, secrets and restore procedures are in [`ops-backoffice-tools.md`](../infra-guides/ops-backoffice-tools.md).
-
-The k3s install of this cluster has no playbook in this repository. Its server flags are not recorded in this repository.
-
-## Argo CD app-of-apps
-
-The Application `root` in [`root.yaml`](../../k3s/ops-o11y-vultr/argocd/root.yaml) syncs the path `k3s/ops-o11y-vultr/apps` of the `main` branch. It reads each `*/application.yaml` below that path. It has `prune` and `selfHeal` on.
-
-```mermaid
-flowchart TD
-  ROOT["root: k3s/ops-o11y-vultr/apps, include */application.yaml"]
-  ROOT --> A1["argocd: chart argo-cd 10.8.1"]
-  ROOT --> A2["blackbox-exporter: chart 11.20.2"]
-  ROOT --> A3["cluster-dns"]
-  ROOT --> A4["descheduler: chart 0.36.0"]
-  ROOT --> A5["external-secrets: chart 2.13.0"]
-  ROOT --> A6["grafana: chart 14.4.0"]
-  ROOT --> A7["victoria-logs"]
-  ROOT --> A8["victoria-metrics: chart victoria-metrics-k8s-stack 0.96.0"]
-  A3 --> C1["cluster/coredns: coredns-custom ConfigMap"]
-  A5 --> C2["cluster/external-secrets: ClusterSecretStore"]
-  A6 --> C3["cluster/grafana: ExternalSecrets, dashboards"]
-  A7 --> C4["cluster/victoria-logs: VLAgent, vlsingle, vmauth, vmalert-vlogs, rules, backup"]
-  A8 --> C5["cluster/victoria-metrics: calert, watchdog, scrapes, probes, rules, vmbackup"]
+```text
+k3s/
+├── ops-o11y-vultr/
+│   ├── argocd/root.yaml     the root application
+│   ├── apps/                one folder for each application, with its chart values
+│   ├── cluster/             manifests that the applications apply
+│   └── tools/               restore, practice and test tools
+├── ops-backoffice-tools/
+│   ├── apps/                Appsmith and Outline
+│   └── cluster/             Longhorn
+└── shared/                  Traefik settings
 ```
-
-| Application       | Source                                                                      | Target namespace   |
-| ----------------- | --------------------------------------------------------------------------- | ------------------ |
-| argocd            | Helm chart `argo-cd` and values in the repository                           | `argocd`           |
-| blackbox-exporter | Helm chart `prometheus-blackbox-exporter`                                   | `o11y`             |
-| cluster-dns       | Path `k3s/ops-o11y-vultr/cluster/coredns`                                   | `kube-system`      |
-| descheduler       | Helm chart `descheduler`                                                    | `descheduler`      |
-| external-secrets  | Helm chart `external-secrets` and path `cluster/external-secrets`           | `external-secrets` |
-| grafana           | Helm chart `grafana` and path `cluster/grafana`                             | `o11y`             |
-| victoria-logs     | Path `cluster/victoria-logs`                                                | `o11y`             |
-| victoria-metrics  | Helm chart `victoria-metrics-k8s-stack` and path `cluster/victoria-metrics` | `o11y`             |
-
-Each `application.yaml` is at `k3s/ops-o11y-vultr/apps/<name>/application.yaml`. Each `cluster/` path is under `k3s/ops-o11y-vultr/cluster/`.
-
-To change the cluster, merge a change to `main`. Argo CD applies it.

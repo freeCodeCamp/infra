@@ -89,5 +89,5 @@
           - (tailscale_server_status.stdout | from_json).Self.Tags | default([], true) == ['tag:server']
           - not (tailscale_server_prefs.stdout | from_json).RunSSH | default(false)
           - not (tailscale_server_prefs.stdout | from_json).CorpDNS | default(false)
-        fail_msg: "{{ inventory_hostname }} is not online as tag:server with Tailscale SSH and DNS off. See docs/infra-guides/tailscale.md."
+        fail_msg: "{{ inventory_hostname }} is not online as tag:server with Tailscale SSH and DNS off. See docs/runbooks/fix-host.md."
         success_msg: "{{ (tailscale_server_status.stdout | from_json).Self.DNSName }} is online as tag:server."
