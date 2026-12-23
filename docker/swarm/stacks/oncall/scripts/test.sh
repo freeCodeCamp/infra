@@ -658,18 +658,18 @@ run_swarm_check_next() {
 }
 
 BELOW='a|replicated|1/3'
-run_swarm_check_next FAKE_SERVICES="$BELOW" FAKE_INSPECT="u|a|updating|$((THU_0605 - 14 * 60))"
-check "next: updating under 15 min is silent" "$status" 0
-check "next: updating under 15 min prints nothing" "$(cat "$work/out")" ""
+run_swarm_check_next FAKE_SERVICES="$BELOW" FAKE_INSPECT="u|a|updating|$((THU_0605 - 24 * 60))"
+check "next: updating under 25 min is silent" "$status" 0
+check "next: updating under 25 min prints nothing" "$(cat "$work/out")" ""
 check "next: logs how many services it checked" "$(cat "$work/err")" \
   "swarm-check-next: checked 1 services"
 
 run_swarm_check_next FAKE_SERVICES="$BELOW" FAKE_INSPECT="u|a|rollback_started|$((THU_0605 - 60))"
 check "next: rollback under 15 min is silent" "$status" 0
 
-run_swarm_check_next FAKE_SERVICES="$BELOW" FAKE_INSPECT="u|a|updating|$((THU_0605 - 16 * 60))"
-check "next: updating over 15 min exits 1" "$status" 1
-check "next: updating over 15 min is named" "$(cat "$work/out")" "below target: a 1/3"
+run_swarm_check_next FAKE_SERVICES="$BELOW" FAKE_INSPECT="u|a|updating|$((THU_0605 - 26 * 60))"
+check "next: updating over 25 min exits 1" "$status" 1
+check "next: updating over 25 min is named" "$(cat "$work/out")" "below target: a 1/3"
 
 run_swarm_check_next FAKE_SERVICES="$BELOW" FAKE_INSPECT="u|a|paused|$((THU_0605 - 60))"
 check "next: paused update is reported" "$(cat "$work/out")" "below target: a 1/3"

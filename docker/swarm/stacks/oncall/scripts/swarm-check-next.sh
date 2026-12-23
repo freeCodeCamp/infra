@@ -4,7 +4,7 @@ set -u
 prefix=${1:-}
 limit=3
 minutes=15
-update_limit=900
+update_limit=1500
 
 unreadable() {
   printf 'could not read the Swarm\n'

@@ -125,8 +125,8 @@ The workflow does not wait for `exam-platform` releases. That repo is private, a
 `svc-watchdog-swarm` runs on the manager every 30 minutes. It runs `scripts/swarm-check-next.sh`, mounted as `swarm-check.sh`, reads again after 60 seconds, and posts each finding that stays.
 
 - It finds services below their target, and nodes with 3 or more rejected tasks in the last 15 minutes.
-- A service below its target is not a finding while its update or rollback is in progress (`updating` or `rollback_started`) and started less than 15 minutes ago. A rollout of a stack thus does not post.
-- A service below its target is a finding when its update is paused, rolled back or completed, when it was never updated, or when its update started 15 or more minutes ago.
+- A service below its target is not a finding while its update or rollback is in progress (`updating` or `rollback_started`) and started less than 25 minutes ago. A rollout of a stack thus does not post.
+- A service below its target is a finding when its update is paused, rolled back or completed, when it was never updated, or when its update started 25 or more minutes ago.
 - A service at its target is not a finding, whatever its update state.
 - It does not check cron services or jobs.
 - It posts on each run while the finding stays.
