@@ -1,0 +1,103 @@
+{{- if ge (int .Values.stop.waitSeconds) (int .Values.stop.graceSeconds) }}
+{{- fail "stop.waitSeconds must be lower than stop.graceSeconds" }}
+{{- end }}
+{{- if and .Values.redis.enabled (hasKey .Values.env "REDIS_URL") }}
+{{- fail "env.REDIS_URL must not be set when redis.enabled is true" }}
+{{- end }}
+{{- if and .Values.autoscaling.enabled (not .Values.resources.requests.cpu) }}
+{{- fail "resources.requests.cpu is required when autoscaling.enabled is true" }}
+{{- end }}
+{{- $labels := dict "root" . "component" "app" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "app.labels" $labels | nindent 4 }}
+  {{- if .Values.secretItem }}
+  annotations:
+    operator.1password.io/auto-restart: "true"
+  {{- end }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicas }}
+  {{- end }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      {{- include "app.labels" $labels | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "app.labels" $labels | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- include "app.podSecurityContext" .Values.runAsUser | nindent 8 }}
+      terminationGracePeriodSeconds: {{ .Values.stop.graceSeconds }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "app.labels" $labels | nindent 14 }}
+      containers:
+        - name: app
+          image: {{ .Values.image.repository }}@{{ .Values.image.digest }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.port }}
+          {{- if or .Values.env .Values.redis.enabled }}
+          env:
+            {{- range $name, $value := .Values.env }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
+            {{- if .Values.redis.enabled }}
+            - name: REDIS_URL
+              value: redis://{{ .Release.Name }}-redis:6379
+            {{- end }}
+          {{- end }}
+          {{- if .Values.secretItem }}
+          envFrom:
+            - secretRef:
+                name: {{ .Release.Name }}
+          {{- end }}
+          securityContext:
+            {{- include "app.containerSecurityContext" . | nindent 12 }}
+          resources:
+            {{- include "app.resources" . | nindent 12 }}
+          startupProbe:
+            {{- include "app.probe" .Values.probes.startup | nindent 12 }}
+          readinessProbe:
+            {{- include "app.probe" .Values.probes.ready | nindent 12 }}
+          livenessProbe:
+            {{- include "app.probe" .Values.probes.live | nindent 12 }}
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: {{ .Values.stop.waitSeconds }}
+          {{- with .Values.writableDirs }}
+          volumeMounts:
+            {{- range $index, $dir := . }}
+            - name: writable-{{ $index }}
+              mountPath: {{ $dir.path }}
+            {{- end }}
+          {{- end }}
+      {{- with .Values.writableDirs }}
+      volumes:
+        {{- range $index, $dir := . }}
+        - name: writable-{{ $index }}
+          emptyDir:
+            sizeLimit: {{ $dir.size }}
+        {{- end }}
+      {{- end }}

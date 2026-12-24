@@ -1,0 +1,87 @@
+suite: service, budget, autoscaler and secret
+release:
+  name: web
+templates:
+  - service.yaml
+  - pdb.yaml
+  - hpa.yaml
+  - onepassworditem.yaml
+tests:
+  - it: opens the node port to the app copies only
+    values:
+      - ../examples/socrates.yaml
+    template: service.yaml
+    asserts:
+      - equal:
+          path: metadata.name
+          value: web
+      - equal:
+          path: spec
+          value:
+            type: NodePort
+            selector:
+              app.kubernetes.io/name: app
+              app.kubernetes.io/instance: web
+              app.kubernetes.io/component: app
+            ports:
+              - name: http
+                port: 3001
+                targetPort: http
+                nodePort: 31001
+  - it: lets one app copy be taken away at a time
+    values:
+      - ../examples/socrates.yaml
+    template: pdb.yaml
+    asserts:
+      - equal:
+          path: spec
+          value:
+            maxUnavailable: 1
+            selector:
+              matchLabels:
+                app.kubernetes.io/name: app
+                app.kubernetes.io/instance: web
+                app.kubernetes.io/component: app
+  - it: has no autoscaler by default
+    values:
+      - ../examples/api.yaml
+    template: hpa.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: scales on CPU when autoscaling is on
+    values:
+      - ../examples/api.yaml
+    set:
+      autoscaling: { enabled: true, min: 6, max: 9, cpu: 70 }
+    template: hpa.yaml
+    asserts:
+      - equal:
+          path: spec
+          value:
+            scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: web }
+            minReplicas: 6
+            maxReplicas: 9
+            metrics:
+              - type: Resource
+                resource:
+                  name: cpu
+                  target: { type: Utilization, averageUtilization: 70 }
+  - it: asks 1Password for the secret of the release
+    values:
+      - ../examples/api.yaml
+    template: onepassworditem.yaml
+    asserts:
+      - equal:
+          path: metadata.name
+          value: web
+      - equal:
+          path: spec.itemPath
+          value: vaults/example/items/api
+  - it: asks for no secret without an item path
+    values:
+      - ../examples/news.yaml
+    template: onepassworditem.yaml
+    asserts:
+      - hasDocuments:
+          count: 0

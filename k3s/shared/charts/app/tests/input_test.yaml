@@ -1,0 +1,148 @@
+suite: refused input
+release:
+  name: web
+templates:
+  - deployment.yaml
+tests:
+  - it: needs an image digest
+    set:
+      image.repository: example.com/web
+      port: 3000
+      nodePort: 31000
+      resources:
+        requests: { cpu: 100m, memory: 64Mi }
+        limits: { memory: 128Mi }
+    asserts:
+      - failedTemplate:
+          errorPattern: "/image/digest"
+  - it: needs a port
+    set:
+      image.repository: example.com/web
+      image.digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+      nodePort: 31000
+      resources:
+        requests: { cpu: 100m, memory: 64Mi }
+        limits: { memory: 128Mi }
+    asserts:
+      - failedTemplate:
+          errorPattern: "missing property 'port'"
+  - it: needs a memory limit
+    set:
+      image.repository: example.com/web
+      image.digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+      port: 3000
+      nodePort: 31000
+      resources:
+        requests: { cpu: 100m, memory: 64Mi }
+        limits: { cpu: "1" }
+    asserts:
+      - failedTemplate:
+          errorPattern: "/resources/limits': missing property 'memory'"
+  - it: needs a memory request
+    set:
+      image.repository: example.com/web
+      image.digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+      port: 3000
+      nodePort: 31000
+      resources:
+        requests: { cpu: 100m }
+        limits: { memory: 128Mi }
+    asserts:
+      - failedTemplate:
+          errorPattern: "/resources/requests': missing property 'memory'"
+  - it: refuses a node port below the range
+    values:
+      - ../examples/news.yaml
+    set:
+      nodePort: 29999
+    asserts:
+      - failedTemplate:
+          errorPattern: "/nodePort': minimum"
+  - it: refuses a node port above the range
+    values:
+      - ../examples/news.yaml
+    set:
+      nodePort: 32768
+    asserts:
+      - failedTemplate:
+          errorPattern: "/nodePort': maximum"
+  - it: refuses a user name
+    values:
+      - ../examples/news.yaml
+    set:
+      runAsUser: node
+    asserts:
+      - failedTemplate:
+          errorPattern: "/runAsUser': got string, want integer"
+  - it: refuses the root user
+    values:
+      - ../examples/news.yaml
+    set:
+      runAsUser: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: "/runAsUser': minimum"
+  - it: refuses an unknown key
+    values:
+      - ../examples/news.yaml
+    set:
+      replica: 2
+    asserts:
+      - failedTemplate:
+          errorPattern: replica
+  - it: refuses an env value that is not a string
+    values:
+      - ../examples/news.yaml
+    set:
+      env.GROQ_TIMEOUT_MS: 30000
+    asserts:
+      - failedTemplate:
+          errorPattern: GROQ_TIMEOUT_MS
+  - it: refuses a wait that is not lower than the grace
+    values:
+      - ../examples/news.yaml
+    set:
+      stop.waitSeconds: 30
+    asserts:
+      - failedTemplate:
+          errorPattern: stop.waitSeconds must be lower than stop.graceSeconds
+  - it: refuses REDIS_URL in env when Redis is on
+    values:
+      - ../examples/socrates.yaml
+    set:
+      env.REDIS_URL: redis://elsewhere:6379
+    asserts:
+      - failedTemplate:
+          errorPattern: env.REDIS_URL must not be set when redis.enabled is true
+  - it: keeps REDIS_URL from env when Redis is off
+    values:
+      - ../examples/news.yaml
+    set:
+      env.REDIS_URL: redis://elsewhere:6379
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: REDIS_URL
+            value: redis://elsewhere:6379
+  - it: needs a CPU request for autoscaling
+    set:
+      image.repository: example.com/web
+      image.digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+      port: 3000
+      nodePort: 31000
+      resources:
+        requests: { memory: 64Mi }
+        limits: { memory: 128Mi }
+      autoscaling: { enabled: true, min: 3, max: 6, cpu: 70 }
+    asserts:
+      - failedTemplate:
+          errorPattern: "resources.requests.cpu is required when autoscaling.enabled is true"
+  - it: needs the bounds for autoscaling
+    values:
+      - ../examples/news.yaml
+    set:
+      autoscaling.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "missing properties 'min', 'max', 'cpu'"

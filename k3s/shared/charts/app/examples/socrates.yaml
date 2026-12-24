@@ -1,0 +1,61 @@
+image:
+  repository: registry.digitalocean.com/example/socrates
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+imagePullSecrets:
+  - name: docr
+port: 3001
+nodePort: 31001
+replicas: 6
+runAsUser: 1001
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+secretItem: vaults/example/items/socrates
+probes:
+  startup:
+    path: /health
+    failures: 6
+  ready:
+    path: /health
+    timeout: 5
+  live:
+    path: /health
+    timeout: 10
+writableDirs:
+  - path: /tmp
+    size: 128Mi
+stop:
+  waitSeconds: 5
+  graceSeconds: 105
+redis:
+  enabled: true
+  memory: 256Mi
+env:
+  NODE_ENV: production
+  PORT: "3001"
+  LOG_LEVEL: info
+  DEBUG_SOCRATES: "false"
+  SERVER_URL: ""
+  GROQ_MODEL: openai/gpt-oss-20b
+  GROQ_MODEL_HTML: openai/gpt-oss-20b
+  GROQ_MODEL_CSS: openai/gpt-oss-20b
+  GROQ_MODEL_JAVASCRIPT: openai/gpt-oss-120b
+  GROQ_MODEL_PYTHON: openai/gpt-oss-120b
+  GROQ_TIMEOUT_MS: "30000"
+  GROQ_MAX_RETRIES: "2"
+  GROQ_BACKOFF_BASE_MS: "500"
+  GROQ_MAX_TOKENS: "1024"
+  GROQ_MAX_TOKENS_RETRY: "2048"
+  GROQ_EMPTY_RESPONSE_RETRIES: "1"
+  MODEL_CB_FAILURES: "3"
+  MODEL_CB_COOLDOWN_MS: "30000"
+  ENABLE_EXTENDED_HEALTH: "false"
+  PER_USER_LIMIT: "10"
+  GLOBAL_LIMIT: "1000"
+  SENTRY_DSN: ""
+  SENTRY_ENVIRONMENT: staging
+  SENTRY_TRACES_SAMPLE_RATE: ""
