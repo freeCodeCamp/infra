@@ -34,10 +34,23 @@ jobs:
 
       - name: Validate
         run: |
+          for backend in terraform/*/backend.tf; do
+            dir=$(basename "$(dirname "$backend")")
+            grep -Eq "^ *key += \"$dir/terraform.tfstate\"$" "$backend" || { echo "$backend has the key of another folder"; exit 1; }
+          done
           for dir in terraform/vultr-base terraform/*-vultr; do
             echo "::group::$dir"
             tofu -chdir="$dir" init -backend=false -input=false
             tofu -chdir="$dir" validate
+            echo "::endgroup::"
+          done
+
+      - name: Test
+        run: |
+          for tests in terraform/*/tests; do
+            dir=$(dirname "$tests")
+            echo "::group::$dir"
+            tofu -chdir="$dir" test
             echo "::endgroup::"
           done
 

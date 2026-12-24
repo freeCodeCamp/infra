@@ -173,7 +173,7 @@ Do the steps with these changes, and record the time from step 2 to the last `Re
 | `terraform/ops-swarm-vultr` | `terraform/tst-vultr` |
 | `ops-vm-swarm-mgr-1` | `tst-vm-mgr-1` |
 | `ops_swarm_mgr` | `tst_mgr` |
-| The list of worker groups | `tst_wkr` |
+| The list of worker groups | `tst_swm` |
 
 **Step 1.** Use the snapshot that the test VMs have now. Another one replaces every test VM.
 

@@ -6,7 +6,7 @@ usage() {
 First unlock the 1Password app (freecodecamp.1password.com), then join the tailnet,
 from ansible/ (again after each re-create):
   ansible-playbook -i inventory/vultr.yml -i inventory/constructed.yml \
-    play-tailscale--1b-server-join.yml -e variable_host=tst_pxy:tst_mgr:tst_wkr
+    play-tailscale--1b-server-join.yml -e variable_host=tst_pxy:tst_mgr:tst_swm
 Then log in on the Vultr web console of each VM, and from the repo root run:
   SNAPSHOT_ID=<ID of the last apply> CONSOLE_LOGIN_OK=yes direnv exec terraform/tst-vultr terraform/tst-vultr/spike-check.sh
 EOF
@@ -116,7 +116,7 @@ answers_in_vpc() {
 }
 
 swarm_nodes_ready() {
-  expected=$(printf '%s\n' "$(by_role mgr)" "$(by_role wkr)" | sort | sed 's/$/ Ready/')
+  expected=$(printf '%s\n' "$(by_role mgr)" "$(by_role swm)" | sort | sed 's/$/ Ready/')
   actual=$(on "$1" "sudo docker node ls --format '{{.Hostname}} {{.Status}}'" | sort)
   [ "$actual" = "$expected" ]
 }
@@ -124,7 +124,7 @@ swarm_nodes_ready() {
 swarm_play_idempotent() {
   recap=$(cd "$root/ansible" && ansible-playbook -i inventory/vultr.yml \
     -i inventory/constructed.yml play-swarm--form.yml \
-    -e swarm_manager_group=tst_mgr -e swarm_worker_group=tst_wkr) || return 1
+    -e swarm_manager_group=tst_mgr -e swarm_worker_group=tst_swm) || return 1
   printf '%s\n' "$recap" | grep -q 'changed=' || return 1
   ! printf '%s\n' "$recap" | grep -E 'changed=[1-9]'
 }
@@ -163,7 +163,7 @@ else
 fi
 
 mgr=$(by_role mgr)
-wkr=$(by_role wkr)
+swm=$(by_role swm)
 mgr_vpc=$(vpc_ip "$mgr") || mgr_vpc=unknown
 
 for pxy in $(by_role pxy); do
@@ -178,7 +178,7 @@ done
 
 for port in 2377 7946; do
   check "swarm $port times out from the internet" times_out "$(field "$mgr" main_ip)" "$port"
-  check "swarm $port answers in the VPC" answers_in_vpc "$wkr" "$mgr_vpc" "$port"
+  check "swarm $port answers in the VPC" answers_in_vpc "$swm" "$mgr_vpc" "$port"
 done
 
 check "swarm nodes ready, none stale" swarm_nodes_ready "$mgr"

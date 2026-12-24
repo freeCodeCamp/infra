@@ -7,9 +7,9 @@ provider_vultr:
     tst-vm-mgr-1:
       vultr_label: tst-vm-mgr-1
       vultr_tags: [tst, mgr]
-    tst-vm-wkr-1:
-      vultr_label: tst-vm-wkr-1
-      vultr_tags: [tst, wkr]
+    tst-vm-swm-1:
+      vultr_label: tst-vm-swm-1
+      vultr_tags: [tst, swm]
     stg-vm-api-1:
       vultr_label: stg-vm-api-1
     prd-vm-pxy-2:
