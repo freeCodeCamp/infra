@@ -1,0 +1,72 @@
+name: K3s -- App Chart
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "k3s/shared/charts/app/**"
+      - "!k3s/shared/charts/app/tests/**"
+      - "!k3s/shared/charts/app/examples/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: k3s-app-chart
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: K3s -- Publish the App Chart
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install Helm
+        env:
+          VERSION: 4.3.3
+          SHA256: 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656
+        run: |
+          cd "$RUNNER_TEMP"
+          tarball="helm-v${VERSION}-linux-amd64.tar.gz"
+          curl -sSfLO "https://get.helm.sh/${tarball}"
+          echo "${SHA256}  ${tarball}" | sha256sum -c -
+          tar xzf "$tarball" -C /usr/local/bin --strip-components=1 linux-amd64/helm
+          helm version --short
+
+      - name: Install kubeconform
+        env:
+          VERSION: 0.8.0
+          SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+        run: |
+          cd "$RUNNER_TEMP"
+          tarball="kubeconform-linux-amd64.tar.gz"
+          curl -sSfLO "https://github.com/yannh/kubeconform/releases/download/v${VERSION}/${tarball}"
+          echo "${SHA256}  ${tarball}" | sha256sum -c -
+          tar xzf "$tarball" -C /usr/local/bin kubeconform
+          kubeconform -v
+
+      - name: Test the app chart
+        run: bash .github/scripts/app-chart-test.sh
+
+      - name: Stop when the version is published
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/app-chart-version.sh published
+
+      - name: Publish the chart
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" |
+            helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          helm package k3s/shared/charts/app --destination "$RUNNER_TEMP/chart"
+          helm push "$RUNNER_TEMP"/chart/app-*.tgz oci://ghcr.io/freecodecamp/charts

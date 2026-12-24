@@ -55,6 +55,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 2
+
+      - name: Test the chart version check
+        run: bash .github/scripts/app-chart-version-test.sh
+
+      - name: Require a new version for a changed chart
+        if: github.event_name == 'pull_request'
+        run: bash .github/scripts/app-chart-version.sh bumped HEAD^1
 
       - name: Install Helm
         env:
