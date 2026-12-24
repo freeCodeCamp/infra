@@ -11,17 +11,26 @@
       - maps_env in ['stg', 'prd']
     fail_msg: "maps_env {{ maps_env }} has no {{ maps_write }} output"
 
+- name: Refuse a switched name that is no upstream
+  ansible.builtin.assert:
+    that:
+      - vultr_maps_k3s[maps_env] | difference(vultr_maps_k3s_ports.keys() | list) | length == 0
+    fail_msg: "No upstream for {{ vultr_maps_k3s[maps_env] | difference(vultr_maps_k3s_ports.keys() | list) }}"
+
 - name: Keep the VPC addresses that were read
   ansible.builtin.set_fact:
     maps_addr:
-      "{{ groups['all'] | intersect(vultr_maps_names) | map('extract', hostvars)
+      "{{ groups['all'] | intersect(vultr_maps_names + vultr_maps_worker_names) | map('extract', hostvars)
       | selectattr('maps_vpc_ip', 'defined') | items2dict(key_name='inventory_hostname', value_name='maps_vpc_ip') }}"
 
 - name: Refuse a host with no VPC address
   ansible.builtin.assert:
     that:
-      - vultr_maps_names | difference(maps_addr.keys() | list) | length == 0
-    fail_msg: "No VPC address for {{ vultr_maps_names | difference(maps_addr.keys() | list) }}"
+      - maps_missing | length == 0
+    fail_msg: "No VPC address for {{ maps_missing }}"
+  vars:
+    maps_wanted: "{{ vultr_maps_names + (vultr_maps_worker_names if vultr_maps_k3s[maps_env] | length > 0 else []) }}"
+    maps_missing: "{{ maps_wanted | difference(maps_addr.keys() | list) }}"
 
 - name: Write the plain upstream map
   ansible.builtin.template:

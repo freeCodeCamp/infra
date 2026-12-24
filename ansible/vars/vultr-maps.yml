@@ -23,5 +23,32 @@ vultr_maps_web_ports:
   swa: 5010
   kor: 5011
   ara: 5012
+vultr_maps_k3s:
+  stg: []
+  prd: []
+vultr_maps_k3s_ports:
+  api: 31000
+  socrates: 31001
+  jms-eng: 31101
+  jms-chn: 31102
+  jms-esp: 31103
+  jms-ita: 31104
+  jms-jpn: 31105
+  jms-kor: 31106
+  jms-por: 31107
+  jms-ukr: 31108
+  client-eng: 31201
+  client-chn: 31202
+  client-cnt: 31203
+  client-esp: 31204
+  client-ger: 31205
+  client-ita: 31206
+  client-jpn: 31207
+  client-por: 31208
+  client-ukr: 31209
+  client-swa: 31210
+  client-kor: 31211
+  client-ara: 31212
 vultr_maps_roles: [pxy, api, soc, nws, web]
 vultr_maps_names: "{{ vultr_maps_roles | product(['1', '2', '3']) | map('join', '-') | map('regex_replace', '^', maps_env ~ '-vm-') | list }}"
+vultr_maps_worker_names: "{{ ['1', '2', '3'] | map('regex_replace', '^', maps_env ~ '-vm-wkr-') | list }}"
