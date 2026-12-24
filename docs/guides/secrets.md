@@ -94,6 +94,7 @@ The account is `freecodecamp.1password.com`. Unlock the app before a command tha
 | `Infra-IaC-ESO` | `o11y-grafana-admin`, `o11y-vmauth-logs-reader` | [Sign-in to the monitoring pages](alerting.md#open-the-uis) |
 | `Infra-IaC-ESO` | `ops-vultr-private-network`, `o11y-fluent-bit-sender` | [Ansible plays](ansible.md) |
 | `Infra-IaC-ESO` | `o11y-google-chat-webhook`, `o11y-google-chat-drill-webhook` | [Rotate credentials](../runbooks/rotate-credentials.md) |
+| `tst-apps`, `stg-apps`, `prd-apps` | `flux-github-app`, `google-chat`, `docr`, and one item for each app | [The app clusters](../runbooks/start-flux.md#1-fill-the-vault) |
 
 ## Problems
 

@@ -18,10 +18,11 @@ The commands are for macOS with [Homebrew](https://brew.sh).
 
 ## Install the tools
 
-1. Install the command-line tools. The last command installs `cf`, the Cloudflare tool.
+1. Install the command-line tools. The last two commands install `flux`, for the app clusters, and `cf`, the Cloudflare tool.
 
    ```bash
    brew install sops age direnv uv gh doctl vultr-cli kubernetes-cli helm opentofu yq jq node
+   brew install fluxcd/tap/flux
    npm install --global cf@latest
    ```
 

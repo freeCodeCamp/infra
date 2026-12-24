@@ -3,12 +3,21 @@
   "docker-compose": {
     "managerFilePatterns": ["/stacks/.+/stack-.+\\.ya?ml$/"]
   },
+  "flux": {
+    "managerFilePatterns": ["/^k3s/shared/app-cluster/.+\\.yaml$/"]
+  },
   "packageRules": [
     {
       "description": "ansible-galaxy gives github-tags the full git URL, but github-tags needs owner/repo. Remove the host and the .git suffix.",
       "matchManagers": ["ansible-galaxy"],
       "matchDatasources": ["github-tags"],
       "overridePackageName": "{{{replace '^(?:git\\+)?https://github\\.com/|\\.git$' '' packageName}}}"
+    },
+    {
+      "description": "ghcr.io gives no release date for our chart, so a minimum age would hold it for ever.",
+      "matchPackageNames": ["ghcr.io/freecodecamp/charts/app"],
+      "minimumReleaseAge": null,
+      "dependencyDashboardApproval": false
     }
   ]
 }
