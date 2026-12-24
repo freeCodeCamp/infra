@@ -1,0 +1,16 @@
+{{- $labels := dict "root" . "component" "app" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "app.labels" $labels | nindent 4 }}
+spec:
+  type: NodePort
+  selector:
+    {{- include "app.labels" $labels | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.port }}
+      targetPort: http
+      nodePort: {{ .Values.nodePort }}

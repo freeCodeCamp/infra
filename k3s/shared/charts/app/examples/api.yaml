@@ -1,0 +1,55 @@
+image:
+  repository: registry.digitalocean.com/example/learn-api
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+imagePullSecrets:
+  - name: docr
+port: 3000
+nodePort: 31000
+replicas: 6
+runAsUser: 1000
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+secretItem: vaults/example/items/api
+probes:
+  startup:
+    path: /status/ping
+  ready:
+    path: /status/ping
+    timeout: 10
+  live:
+    path: /status/ping
+    timeout: 10
+writableDirs:
+  - path: /tmp
+    size: 128Mi
+env:
+  NODE_ENV: production
+  FREECODECAMP_NODE_ENV: production
+  PORT: "3000"
+  HOST: "0.0.0.0"
+  DEPLOYMENT_VERSION: example
+  DEPLOYMENT_ENV: staging
+  FCC_API_LOG_LEVEL: info
+  FCC_API_LOG_TRANSPORT: default
+  SENTRY_DSN: ""
+  SENTRY_ENVIRONMENT: staging
+  SENTRY_TRACES_SAMPLE_RATE: "0.1"
+  SENTRY_PROFILE_SESSION_SAMPLE_RATE: "0.1"
+  SENTRY_LOGS_DEBUG_SAMPLE_RATE: "0.05"
+  SENTRY_LOGS_INFO_SAMPLE_RATE: "1"
+  AUTH0_CLIENT_ID: example
+  AUTH0_DOMAIN: auth.example.com
+  COOKIE_DOMAIN: .example.com
+  EMAIL_PROVIDER: ses
+  SES_SMTP_HOST: smtp.example.com
+  GROWTHBOOK_FASTIFY_API_HOST: https://flags.example.com
+  HOME_LOCATION: https://www.example.com
+  API_LOCATION: https://api.example.com
+  SOCRATES_ENDPOINT: https://socrates.example.com
+  PAYPAL_API_URL: https://paypal.example.com
+  PAYPAL_CLIENT_ID: example

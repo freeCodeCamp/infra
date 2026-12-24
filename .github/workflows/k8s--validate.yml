@@ -43,7 +43,45 @@ jobs:
             -ignore-filename-pattern '\.sample' \
             -ignore-filename-pattern '/dashboards/[^/]+\.json$' \
             -ignore-filename-pattern '/tools/rule-tests/' \
+            -ignore-filename-pattern '^k3s/shared/charts/' \
             k3s/
+
+  app-chart:
+    name: K8s -- App Chart
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install Helm
+        env:
+          VERSION: 4.3.3
+          SHA256: 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656
+        run: |
+          cd "$RUNNER_TEMP"
+          tarball="helm-v${VERSION}-linux-amd64.tar.gz"
+          curl -sSfLO "https://get.helm.sh/${tarball}"
+          echo "${SHA256}  ${tarball}" | sha256sum -c -
+          tar xzf "$tarball" -C /usr/local/bin --strip-components=1 linux-amd64/helm
+          helm version --short
+
+      - name: Install kubeconform
+        env:
+          VERSION: 0.8.0
+          SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+        run: |
+          cd "$RUNNER_TEMP"
+          tarball="kubeconform-linux-amd64.tar.gz"
+          curl -sSfLO "https://github.com/yannh/kubeconform/releases/download/v${VERSION}/${tarball}"
+          echo "${SHA256}  ${tarball}" | sha256sum -c -
+          tar xzf "$tarball" -C /usr/local/bin kubeconform
+          kubeconform -v
+
+      - name: Test the app chart
+        run: bash .github/scripts/app-chart-test.sh
 
   alertmanager-routes:
     name: K8s -- Alertmanager Routes

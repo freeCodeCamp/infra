@@ -1,0 +1,25 @@
+image:
+  repository: registry.digitalocean.com/example/news-english
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+imagePullSecrets:
+  - name: docr
+port: 3000
+nodePort: 31101
+replicas: 8
+runAsUser: 1000
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
+probes:
+  startup:
+    failures: 6
+  ready:
+    timeout: 10
+  live:
+    timeout: 10
+writableDirs:
+  - path: /tmp
+    size: 128Mi

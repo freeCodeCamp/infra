@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["image", "port", "nodePort", "resources"],
+  "properties": {
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "digest"],
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }
+      }
+    },
+    "imagePullSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": { "name": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+    "nodePort": { "type": "integer", "minimum": 30000, "maximum": 32767 },
+    "replicas": { "type": "integer", "minimum": 1 },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requests", "limits"],
+      "properties": {
+        "requests": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["memory"],
+          "properties": {
+            "cpu": { "type": ["string", "number"] },
+            "memory": { "type": "string" },
+            "ephemeral-storage": { "$ref": "#/definitions/size" }
+          }
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["memory"],
+          "properties": {
+            "cpu": { "type": ["string", "number"] },
+            "memory": { "type": "string" }
+          }
+        }
+      }
+    },
+    "runAsUser": { "type": "integer", "minimum": 1 },
+    "env": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "secretItem": {
+      "type": "string",
+      "pattern": "^(vaults/[^/]+/items/[^/]+)?$"
+    },
+    "probes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "startup": { "$ref": "#/definitions/probe" },
+        "ready": { "$ref": "#/definitions/probe" },
+        "live": { "$ref": "#/definitions/probe" }
+      }
+    },
+    "autoscaling": {
+      "description": "On a running app, set min to the present copy count, turn this on, and check the copies at once: Kubernetes drops to 1 copy when replicas disappears.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "min": { "type": "integer", "minimum": 1 },
+        "max": { "type": "integer", "minimum": 1 },
+        "cpu": { "type": "integer", "minimum": 1 }
+      },
+      "if": { "properties": { "enabled": { "const": true } } },
+      "then": { "required": ["min", "max", "cpu"] }
+    },
+    "writableDirs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "size"],
+        "properties": {
+          "path": { "type": "string", "pattern": "^/.+" },
+          "size": { "$ref": "#/definitions/size" }
+        }
+      }
+    },
+    "stop": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "waitSeconds": { "type": "integer", "minimum": 0 },
+        "graceSeconds": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "redis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "image": { "type": "string", "pattern": "^.+@sha256:[a-f0-9]{64}$" },
+        "memory": { "$ref": "#/definitions/size" }
+      }
+    }
+  },
+  "definitions": {
+    "size": { "type": "string", "pattern": "^[1-9][0-9]*(Mi|Gi)$" },
+    "probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": { "type": "string", "pattern": "^/" },
+        "period": { "type": "integer", "minimum": 1 },
+        "timeout": { "type": "integer", "minimum": 1 },
+        "failures": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

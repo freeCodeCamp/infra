@@ -1,0 +1,7 @@
+apiVersion: v2
+name: app
+description: One freeCodeCamp app behind a NodePort, with an optional Redis
+type: application
+version: 0.1.0
+sources:
+  - https://github.com/freeCodeCamp/infra

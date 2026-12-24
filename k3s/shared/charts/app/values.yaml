@@ -1,0 +1,47 @@
+image:
+  repository: ""
+  digest: ""
+
+imagePullSecrets: []
+
+replicas: 3
+
+resources: {}
+
+runAsUser: 1000
+
+env: {}
+
+secretItem: ""
+
+probes:
+  startup:
+    path: /
+    period: 5
+    timeout: 5
+    failures: 12
+  ready:
+    path: /
+    period: 5
+    timeout: 5
+    failures: 3
+  live:
+    path: /
+    period: 15
+    timeout: 10
+    failures: 6
+
+autoscaling:
+  # https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/#migrating-deployments-and-statefulsets-to-horizontal-autoscaling
+  enabled: false
+
+writableDirs: []
+
+stop:
+  waitSeconds: 5
+  graceSeconds: 30
+
+redis:
+  enabled: false
+  image: redis:8.12-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+  memory: 256Mi

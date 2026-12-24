@@ -1,0 +1,41 @@
+image:
+  repository: registry.digitalocean.com/example/learn-client
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+imagePullSecrets:
+  - name: docr
+port: 8080
+nodePort: 31201
+replicas: 3
+runAsUser: 1000
+resources:
+  requests:
+    cpu: 100m
+    memory: 64Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+secretItem: vaults/example/items/learn
+probes:
+  startup:
+    failures: 60
+  ready:
+    timeout: 5
+  live:
+    timeout: 10
+writableDirs:
+  - path: /cache
+    size: 4Gi
+  - path: /data
+    size: 64Mi
+  - path: /config
+    size: 64Mi
+  - path: /tmp
+    size: 128Mi
+env:
+  CLIENT_LANG: english
+  CLIENT_RELEASE: example
+  CLIENT_RELEASE_SHA256: "0000000000000000000000000000000000000000000000000000000000000000"
+  DEPLOYMENT_VERSION: example
+  CLIENT_BUCKET: example-client
+  RCLONE_CONFIG_R2_TYPE: s3
+  RCLONE_CONFIG_R2_PROVIDER: Cloudflare
