@@ -1,0 +1,20 @@
+---
+- name: Put the control servers in the role's server group, the init host first (the inventory order is not stable)
+  ansible.builtin.add_host:
+    name: "{{ item }}"
+    groups: "k3s_servers_{{ variable_host }}"
+  vars:
+    k3s_workers: "{{ groups[(variable_host | regex_replace('_k3s$', '')) ~ '_wkr'] | default([]) }}"
+  loop: "{{ [first_host] + (groups[variable_host] | difference([first_host] + k3s_workers) | sort) }}"
+  run_once: true
+  changed_when: false
+
+- name: Put the workers in the role's agent group
+  ansible.builtin.add_host:
+    name: "{{ item }}"
+    groups: "k3s_agents_{{ variable_host }}"
+  vars:
+    k3s_workers: "{{ groups[(variable_host | regex_replace('_k3s$', '')) ~ '_wkr'] | default([]) }}"
+  loop: "{{ groups[variable_host] | intersect(k3s_workers) | difference([first_host]) | sort }}"
+  run_once: true
+  changed_when: false

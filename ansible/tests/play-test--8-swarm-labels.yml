@@ -17,7 +17,7 @@
       prd-vm-web-3:
         env: prd
         role: web
-      tst-vm-wkr-1: {env: tst, role: wkr}
+      tst-vm-swm-1: {env: tst, role: swm}
       tst-vm-api-1: {env: tst, role: api}
       ops-vm-swarm-mgr-1: {env: ops, role: swarm-mgr}
   tasks:

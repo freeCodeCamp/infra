@@ -1,0 +1,34 @@
+---
+k3s_env: "{{ inventory_hostname.split('-') | first }}"
+galaxy_name: "{{ k3s_env }}-apps-vultr"
+k3s_init_host: "{{ k3s_env }}-vm-ctl-1"
+k3s_version: v1.36.4+k3s1
+k3s_vpc_cidr: "{{ vultr_vpc_cidr }}"
+
+ansible_ssh_common_args: '-o ProxyCommand="ssh -o StrictHostKeyChecking=accept-new -W %h:%p
+  freecodecamp@{{ hostvars[(k3s_env | replace(''tst'', ''stg'')) ~ ''-vm-pxy-1''].vultr_main_ip }}"'
+
+k3s_etcd_play_snapshot_retention: 3
+k3s_server_config_mode: "0600"
+
+server_config_yaml: |
+  write-kubeconfig-mode: "0600"
+  secrets-encryption: true
+  disable:
+    - servicelb
+    - traefik
+  node-taint:
+    - node-role.kubernetes.io/control-plane=true:NoSchedule
+  agent-token-file: /etc/rancher/k3s/agent-token
+  kubelet-arg:
+    - system-reserved=cpu=500m,memory=1536Mi
+    - eviction-hard=memory.available<500Mi,nodefs.available<10%
+  kube-proxy-arg:
+    - nodeport-addresses={{ tailnet_cidr }},{{ k3s_vpc_cidr }}
+
+agent_config_yaml: |
+  kubelet-arg:
+    - system-reserved=cpu=300m,memory=1Gi
+    - eviction-hard=memory.available<500Mi,nodefs.available<10%
+  kube-proxy-arg:
+    - nodeport-addresses={{ tailnet_cidr }},{{ k3s_vpc_cidr }}

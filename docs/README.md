@@ -35,6 +35,7 @@ Find the page for what you see, or for what you want to do.
 | Change a scheduled job or a deploy hook   | [Deploy the oncall stack](runbooks/deploy-oncall.md) |
 | Replace a token or a Chat webhook         | [Rotate credentials](runbooks/rotate-credentials.md) |
 | Add or replace a Vultr host               | [Set up a Vultr host](runbooks/set-up-vultr-host.md) |
+| Build an app cluster                      | [Build an app cluster](runbooks/build-app-cluster.md) |
 | Deploy or restore Appsmith or Outline     | [Backoffice tools](runbooks/backoffice.md)           |
 | Add, change or silence an alert           | [Alerting](guides/alerting.md)                       |
 

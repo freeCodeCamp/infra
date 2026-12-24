@@ -1,0 +1,176 @@
+---
+- name: Test the K3s app cluster inventory, role split and refusals
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars:
+    app_hosts:
+      - tst-vm-ctl-1
+      - tst-vm-ctl-2
+      - tst-vm-ctl-3
+      - tst-vm-wkr-1
+      - tst-vm-wkr-2
+      - tst-vm-wkr-3
+      - stg-vm-ctl-1
+      - prd-vm-wkr-1
+  tasks:
+    - name: Split the test cluster, with the second server as the init host
+      ansible.builtin.include_tasks: ../tasks/k3s-roles.yml
+      vars:
+        variable_host: tst_k3s
+        first_host: tst-vm-ctl-2
+
+    - name: Split the monitoring cluster
+      ansible.builtin.include_tasks: ../tasks/k3s-roles.yml
+      vars:
+        variable_host: ops_o11y_vultr
+        first_host: ops-vm-o11y-1
+
+    - name: Assert the roles and the server order
+      ansible.builtin.assert:
+        that:
+          - groups['k3s_servers_tst_k3s'] == ['tst-vm-ctl-2', 'tst-vm-ctl-1', 'tst-vm-ctl-3']
+          - groups['k3s_agents_tst_k3s'] | sort == ['tst-vm-wkr-1', 'tst-vm-wkr-2', 'tst-vm-wkr-3']
+          - groups['k3s_servers_ops_o11y_vultr'] == ['ops-vm-o11y-1']
+          - "'k3s_agents_ops_o11y_vultr' not in groups"
+        fail_msg: "{{ groups.keys() | select('match', '^k3s_') | list }}"
+        quiet: true
+
+    - name: Assert a new server is reached at its private address only
+      ansible.builtin.assert:
+        that:
+          - hostvars[item].ansible_host == (hostvars[item].vultr_internal_ip or 'no-private-address.invalid')
+          - hostvars[item].ansible_host != hostvars[item].vultr_main_ip
+        fail_msg: "{{ item }}: {{ hostvars[item].ansible_host }}"
+        quiet: true
+      loop: "{{ app_hosts }}"
+
+    - name: Assert each cluster starts from its own first control server
+      ansible.builtin.assert:
+        that:
+          - hostvars[item].k3s_init_host == item.split('-')[0] ~ '-vm-ctl-1'
+        fail_msg: "{{ item }}: {{ hostvars[item].k3s_init_host }}"
+        quiet: true
+      loop: "{{ app_hosts }}"
+
+    - name: Assert a worker gets no server secret
+      vars:
+        server: "{{ hostvars['tst-vm-ctl-1'].server_config_yaml | from_yaml }}"
+        agent: "{{ hostvars['tst-vm-wkr-1'].agent_config_yaml | from_yaml }}"
+      ansible.builtin.assert:
+        that:
+          - server['agent-token-file'] | default('') | length > 0
+          - agent | to_json is not search('etcd|token')
+        fail_msg: "{{ agent | to_json }}"
+        quiet: true
+
+    - name: Assert the monitoring cluster is reached as before
+      ansible.builtin.assert:
+        that:
+          - hostvars['ops-vm-o11y-1'].ansible_host is not defined
+          - "'ansible_ssh_common_args' not in hostvars['ops-vm-o11y-1']"
+        fail_msg: ops-vm-o11y-1 took a setting of the app clusters.
+        quiet: true
+
+    - name: Read the join tasks of the K3s servers play
+      vars:
+        k3s_play: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../play-k3s--servers.yml') | from_yaml }}"
+      ansible.builtin.set_fact:
+        join_tasks: "{{ (k3s_play | selectattr('name', 'search', 'Join') | first).tasks[0].block }}"
+
+    - name: Assert a worker joins with the agent token, and the log hides it
+      vars:
+        read_token: "{{ join_tasks | selectattr('name', 'match', '^Read the worker join token') | first }}"
+        join_role: "{{ join_tasks | selectattr('name', 'match', '^Install the K3s agent') | first }}"
+      ansible.builtin.assert:
+        that:
+          - read_token['ansible.builtin.slurp'].src == '/var/lib/rancher/k3s/server/agent-token'
+          - read_token.no_log
+          - join_role.vars.token is search(read_token.register)
+          - join_role['ansible.builtin.include_role'].apply.no_log
+        fail_msg: "{{ join_tasks | to_json }}"
+        quiet: true
+
+    - name: Run the play with a limit that leaves out the first control server
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - --check
+          - -i
+          - tests/inventory/fixture.yml
+          - -i
+          - inventory/constructed.yml
+          - -c
+          - local
+          - -e
+          - ansible_become=false
+          - -e
+          - variable_host=tst_k3s
+          - --limit
+          - tst-vm-wkr-1
+          - play-k3s--servers.yml
+        chdir: "{{ playbook_dir }}/.."
+      register: limited_run
+      failed_when: false
+      changed_when: false
+      check_mode: false
+
+    - name: Assert the limited run is refused
+      ansible.builtin.assert:
+        that:
+          - limited_run.rc != 0
+          - "'holds the datastore' in limited_run.stdout"
+        fail_msg: "{{ limited_run.stdout }}"
+        quiet: true
+
+    - name: Run the play on two clusters at once
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - --check
+          - -i
+          - tests/inventory/fixture.yml
+          - -i
+          - inventory/constructed.yml
+          - -c
+          - local
+          - -e
+          - ansible_become=false
+          - -e
+          - variable_host=k3s_apps
+          - play-k3s--servers.yml
+        chdir: "{{ playbook_dir }}/.."
+      register: merged_run
+      failed_when: false
+      changed_when: false
+      check_mode: false
+
+    - name: Assert a run on two clusters is refused
+      ansible.builtin.assert:
+        that:
+          - merged_run.rc != 0
+          - "'one cluster' in merged_run.stdout"
+        fail_msg: "{{ merged_run.stdout }}"
+        quiet: true
+
+- name: Test the jump of each new server
+  hosts: all
+  connection: local
+  gather_facts: false
+  become: false
+  vars:
+    proxy_of_env:
+      tst: stg-vm-pxy-1
+      stg: stg-vm-pxy-1
+      prd: prd-vm-pxy-1
+    proxy: "{{ proxy_of_env[inventory_hostname.split('-')[0]] }}"
+  tasks:
+    - name: Assert the jump goes through the proxy of the environment
+      ansible.builtin.assert:
+        that:
+          - ansible_ssh_common_args is search('@' ~ hostvars[proxy].vultr_main_ip ~ '"')
+          - "'[' not in ansible_ssh_common_args"
+        fail_msg: "{{ inventory_hostname }}: {{ ansible_ssh_common_args }}"
+        quiet: true
+      when: inventory_hostname in groups['k3s_apps'] | default([])

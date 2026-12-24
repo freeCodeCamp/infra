@@ -18,6 +18,8 @@ We run two k3s clusters. One watches everything, and one runs internal tools.
 | Backup | [Each night, to R2](../runbooks/restore-o11y.md#backups) | Each day at 02:00 UTC, to Spaces. The last 7 stay. |
 | k3s install | `play-k3s--servers.yml` | Not in this repository |
 
+The code for one app cluster in each environment is ready, but no server exists yet: [Build an app cluster](../runbooks/build-app-cluster.md).
+
 Both use the k3s network defaults: pods in `10.42.0.0/16`, with one /24 for each node, Services in `10.43.0.0/16`, and flannel with `vxlan`.
 
 ## ops-o11y-vultr

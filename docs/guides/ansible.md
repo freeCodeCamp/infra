@@ -90,7 +90,7 @@ ansible-playbook -i inventory/vultr.yml -i inventory/constructed.yml play-vultr-
 
 | Play | What it does | Inputs |
 | --- | --- | --- |
-| `play-k3s--servers.yml` | Installs k3s on the monitoring nodes, saves an etcd snapshot, and writes the kubeconfig to your laptop | `variable_host=ops_o11y_vultr` |
+| `play-k3s--servers.yml` | Installs k3s on the monitoring nodes or an [app cluster](../runbooks/build-app-cluster.md), saves an etcd snapshot, and writes the kubeconfig to your laptop | `variable_host=ops_o11y_vultr` or `<env>_k3s` |
 | `play-k3s--reboot.yml` | Reboots one node at a time, and waits for a healthy cluster before and after each | `variable_host=ops_o11y_vultr`, `variable_force_reboot=true` |
 | `play-k3s--verify-o11y.yml` | Checks the cluster, then runs a short test pod on each node | `variable_host=ops_o11y_vultr` |
 | `play-k3s--longhorn.yml` | Installs Longhorn on the backoffice nodes | `variable_host=tools_k3s` |

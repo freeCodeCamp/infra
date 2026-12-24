@@ -30,6 +30,7 @@ flowchart LR
 - In the VPC, every VM reaches every port of the others.
 - From the internet, a VM accepts only SSH. A proxy also accepts ports 80 and 443, from Cloudflare only. The rules are in [`terraform/vultr-base/main.tf`](../../terraform/vultr-base/main.tf).
 - SSH takes keys only, for the user `freecodecamp`.
+- A server of an [app cluster](../runbooks/build-app-cluster.md) accepts nothing from the internet. Ansible reaches it through a proxy.
 - Fluent Bit on each VM sends the logs and metrics to port 30427 of the monitoring cluster. The cluster reads the metrics of its own nodes itself.
 
 ## Tailnet

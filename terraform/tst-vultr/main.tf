@@ -2,7 +2,7 @@ locals {
   nodes = {
     "tst-vm-pxy-1" = { role = "pxy", firewall_group = "vultr-pxy" }
     "tst-vm-mgr-1" = { role = "mgr", firewall_group = "vultr-base" }
-    "tst-vm-wkr-1" = { role = "wkr", firewall_group = "vultr-base" }
+    "tst-vm-swm-1" = { role = "swm", firewall_group = "vultr-base" }
   }
 
   team_keys = [for name in var.ssh_key_names : data.vultr_ssh_key.team[name].ssh_key]

@@ -12,8 +12,8 @@ variable "nodes" {
   }
 
   validation {
-    condition     = alltrue([for node in var.nodes : contains(["vultr-base", "vultr-pxy"], node.firewall_group)])
-    error_message = "firewall_group must be vultr-base or vultr-pxy."
+    condition     = alltrue([for node in var.nodes : contains(["vultr-base", "vultr-pxy", "vultr-k3s"], node.firewall_group)])
+    error_message = "firewall_group must be vultr-base, vultr-pxy or vultr-k3s."
   }
 }
 

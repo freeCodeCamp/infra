@@ -7,12 +7,17 @@ locals {
   any_v6 = { ip_type = "v6", subnet = "::", subnet_size = 0 }
   vpc_v4 = { ip_type = "v4", subnet = local.vpc_subnet, subnet_size = local.vpc_mask }
 
-  common_rules = {
-    "ssh-v4"  = merge(local.any_v4, { protocol = "tcp", port = "22", source = null })
-    "ssh-v6"  = merge(local.any_v6, { protocol = "tcp", port = "22", source = null })
+  vpc_rules = {
     "vpc-tcp" = merge(local.vpc_v4, { protocol = "tcp", port = "1:65535", source = null })
     "vpc-udp" = merge(local.vpc_v4, { protocol = "udp", port = "1:65535", source = null })
   }
+
+  ssh_rules = {
+    "ssh-v4" = merge(local.any_v4, { protocol = "tcp", port = "22", source = null })
+    "ssh-v6" = merge(local.any_v6, { protocol = "tcp", port = "22", source = null })
+  }
+
+  common_rules = merge(local.ssh_rules, local.vpc_rules)
 
   pxy_rules = {
     "http-cf-v4"  = merge(local.any_v4, { protocol = "tcp", port = "80", source = "cloudflare" })
@@ -24,6 +29,7 @@ locals {
   firewall_group_rules = {
     base = local.common_rules
     pxy  = merge(local.common_rules, local.pxy_rules)
+    k3s  = local.vpc_rules
   }
 
   firewall_rules = merge([
@@ -67,10 +73,19 @@ resource "vultr_firewall_group" "pxy" {
   }
 }
 
+resource "vultr_firewall_group" "k3s" {
+  description = "vultr-k3s"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 locals {
   firewall_group_ids = {
     base = vultr_firewall_group.base.id
     pxy  = vultr_firewall_group.pxy.id
+    k3s  = vultr_firewall_group.k3s.id
   }
 }
 
