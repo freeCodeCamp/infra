@@ -1,0 +1,214 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: app-releases
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [helm.toolkit.fluxcd.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [helmreleases]
+        scope: Namespaced
+  variables:
+    - name: vault
+      expression: "'${env}-apps'"
+    - name: app
+      expression: object.metadata.name.split('-')[0]
+    - name: apps
+      expression: |-
+        {
+          'api': {
+            'image': ['learn-api'],
+            'item': ['api'],
+            'env': [
+              'API_LOCATION', 'COOKIE_DOMAIN', 'DEPLOYMENT_ENV', 'DEPLOYMENT_VERSION', 'EMAIL_PROVIDER', 'FCC_API_LOG_LEVEL', 'FCC_API_LOG_TRANSPORT',
+              'FCC_ENABLE_SENTRY_ROUTES', 'FCC_ENABLE_SHADOW_CAPTURE', 'FCC_ENABLE_SWAGGER_UI',
+              'FREECODECAMP_NODE_ENV', 'GROWTHBOOK_FASTIFY_API_HOST', 'HOME_LOCATION', 'HOST', 'NODE_ENV',
+              'PAYPAL_API_URL', 'PAYPAL_CLIENT_ID', 'PORT', 'SENTRY_DSN', 'SENTRY_ENVIRONMENT',
+              'SENTRY_LOGS_DEBUG_SAMPLE_RATE', 'SENTRY_LOGS_INFO_SAMPLE_RATE',
+              'SENTRY_PROFILE_SESSION_SAMPLE_RATE', 'SENTRY_TRACES_SAMPLE_RATE', 'SES_SMTP_HOST',
+              'SOCRATES_ENDPOINT'
+            ]
+          },
+          'learn': {
+            'image': ['learn-client'],
+            'item': ['learn'],
+            'env': [
+              'CLIENT_BUCKET', 'CLIENT_LANG', 'CLIENT_RELEASE', 'CLIENT_RELEASE_SHA256', 'DEPLOYMENT_VERSION',
+              'RCLONE_CONFIG_R2_PROVIDER', 'RCLONE_CONFIG_R2_TYPE'
+            ]
+          },
+          'news': {
+            'image': [
+              'news-chinese', 'news-english', 'news-espanol', 'news-italian', 'news-japanese', 'news-korean',
+              'news-portuguese', 'news-ukrainian'
+            ],
+            'item': [],
+            'env': []
+          },
+          'socrates': {
+            'image': ['socrates'],
+            'item': ['socrates'],
+            'env': [
+              'DEBUG_SOCRATES', 'ENABLE_EXTENDED_HEALTH', 'GLOBAL_LIMIT', 'GROQ_BACKOFF_BASE_MS',
+              'GROQ_EMPTY_RESPONSE_RETRIES', 'GROQ_MAX_RETRIES', 'GROQ_MAX_TOKENS', 'GROQ_MAX_TOKENS_RETRY',
+              'GROQ_MODEL', 'GROQ_MODEL_CSS', 'GROQ_MODEL_HTML', 'GROQ_MODEL_JAVASCRIPT', 'GROQ_MODEL_PYTHON',
+              'GROQ_TIMEOUT_MS', 'LOG_LEVEL', 'MODEL_CB_COOLDOWN_MS', 'MODEL_CB_FAILURES', 'NODE_ENV',
+              'PER_USER_LIMIT', 'PORT', 'SENTRY_DSN', 'SENTRY_ENVIRONMENT', 'SENTRY_TRACES_SAMPLE_RATE',
+              'SERVER_URL'
+            ]
+          }
+        }
+    - name: fixedEnv
+      expression: |-
+        {
+          'FREECODECAMP_NODE_ENV': 'production',
+          'NODE_ENV': 'production',
+          'RCLONE_CONFIG_R2_PROVIDER': 'Cloudflare',
+          'RCLONE_CONFIG_R2_TYPE': 's3'
+        }
+    - name: values
+      expression: "has(object.spec.values) ? object.spec.values : dyn({})"
+    - name: image
+      expression: "has(variables.values.image) ? variables.values.image : dyn({})"
+    - name: resources
+      expression: "has(variables.values.resources) ? variables.values.resources : dyn({})"
+    - name: requests
+      expression: "has(variables.resources.requests) ? variables.resources.requests : dyn({})"
+    - name: limits
+      expression: "has(variables.resources.limits) ? variables.resources.limits : dyn({})"
+    - name: env
+      expression: "has(variables.values.env) ? variables.values.env : dyn({})"
+    - name: probes
+      expression: "has(variables.values.probes) ? variables.values.probes : dyn({})"
+    - name: autoscaling
+      expression: "has(variables.values.autoscaling) ? variables.values.autoscaling : dyn({})"
+    - name: writableDirs
+      expression: "has(variables.values.writableDirs) ? variables.values.writableDirs : dyn([])"
+    - name: stop
+      expression: "has(variables.values.stop) ? variables.values.stop : dyn({})"
+    - name: redis
+      expression: "has(variables.values.redis) ? variables.values.redis : dyn({})"
+  validations:
+    - message: metadata.name must be an app of the table, or that app, a hyphen and more, but not -redis
+      expression: >-
+        variables.app in variables.apps
+        && object.metadata.name.matches('^[a-z]+(-[a-z0-9]+)*$')
+        && object.metadata.name.size() <= 40
+        && !object.metadata.name.endsWith('-redis')
+    - message: spec has a field that is not allowed
+      expression: >-
+        object.spec.all(key, key in ['chartRef', 'driftDetection', 'install', 'interval', 'maxHistory',
+        'serviceAccountName', 'suspend', 'timeout', 'upgrade', 'values'])
+    - message: spec.chartRef must be the OCIRepository app
+      expression: >-
+        has(object.spec.chartRef)
+        && object.spec.chartRef.kind == 'OCIRepository'
+        && object.spec.chartRef.name == 'app'
+        && (!has(object.spec.chartRef.namespace) || object.spec.chartRef.namespace == 'apps')
+    - message: spec.serviceAccountName must be install
+      expression: has(object.spec.serviceAccountName) && object.spec.serviceAccountName == 'install'
+    - message: spec.install and spec.upgrade may set remediation, strategy and timeout only
+      expression: >-
+        (!has(object.spec.install)
+        || object.spec.install.all(key, key in ['remediation', 'strategy', 'timeout']))
+        && (!has(object.spec.upgrade)
+        || object.spec.upgrade.all(key, key in ['remediation', 'strategy', 'timeout']))
+    - message: values has a key that is not allowed
+      expression: >-
+        variables.values.all(key, key in ['autoscaling', 'env', 'image', 'imagePullSecrets', 'nodePort', 'port',
+        'probes', 'redis', 'replicas', 'resources', 'runAsUser', 'secretItem', 'stop', 'writableDirs'])
+    - message: values.port, nodePort, replicas and runAsUser must be whole numbers
+      expression: >-
+        ['nodePort', 'port', 'replicas', 'runAsUser'].all(key,
+        !(key in variables.values) || type(variables.values[key]) == int)
+    - message: values.image has a key that is not allowed
+      expression: variables.image.all(key, key in ['digest', 'repository'])
+    - message: values.image.repository must be registry.digitalocean.com/<name>/${registry_folder}/<app>
+      expression: >-
+        has(variables.image.repository)
+        && variables.image.repository.matches('^registry[.]digitalocean[.]com/[a-z0-9-]+/${registry_folder}/[a-z-]+$')
+        && variables.image.repository.split('/')[3] in variables.apps[variables.app].image
+    - message: values.image.digest must be a sha256 digest
+      expression: has(variables.image.digest) && variables.image.digest.matches('^sha256:[a-f0-9]{64}$')
+    - message: values.imagePullSecrets may name docr only
+      expression: >-
+        !has(variables.values.imagePullSecrets)
+        || variables.values.imagePullSecrets.all(entry, entry.all(key, key == 'name') && entry.name == 'docr')
+    - message: values.resources has a key that is not allowed
+      expression: >-
+        variables.resources.all(key, key in ['limits', 'requests'])
+        && variables.requests.all(key, key in ['cpu', 'ephemeral-storage', 'memory'])
+        && variables.limits.all(key, key in ['cpu', 'memory'])
+    - message: values.resources has a CPU value that is not a number of cores or millicores
+      expression: >-
+        [variables.requests, variables.limits].all(part, !has(part.cpu)
+        || type(part.cpu) == int || type(part.cpu) == double
+        || part.cpu.matches('^([0-9]+m|[0-9]+([.][0-9]+)?)$'))
+    - message: values.resources has a size that is not a number of Mi or Gi
+      expression: >-
+        [variables.requests, variables.limits].all(part, ['ephemeral-storage', 'memory'].all(key,
+        !(key in part) || part[key].matches('^[1-9][0-9]*(Mi|Gi)$')))
+    - message: values.env has a name that is not in the table for this app
+      expression: variables.env.all(name, name in variables.apps[variables.app].env)
+    - message: values.env has a value that is not the one of the table fixedEnv
+      expression: >-
+        variables.fixedEnv.all(name, !(name in variables.env) || variables.env[name] == variables.fixedEnv[name])
+    - message: values.env has a value that is not one line of plain text
+      expression: variables.env.all(name, type(variables.env[name]) == string && variables.env[name].matches('^[ -~]*$'))
+    - message: values.env has a value with a reference to another variable
+      expression: variables.env.all(name, !variables.env[name].contains('$('))
+    - message: values.secretItem must be the item of this app in the vault of this cluster
+      expression: >-
+        !has(variables.values.secretItem)
+        || variables.apps[variables.app].item.exists(item,
+        variables.values.secretItem == 'vaults/' + variables.vault + '/items/' + item)
+    - message: values.probes has a key that is not allowed or a number that is not whole
+      expression: >-
+        variables.probes.all(probe, probe in ['live', 'ready', 'startup']
+        && variables.probes[probe].all(key, key == 'path'
+        || (key in ['failures', 'period', 'timeout'] && type(variables.probes[probe][key]) == int)))
+    - message: values.probes has a path that is not a plain path
+      expression: >-
+        variables.probes.all(probe, !has(variables.probes[probe].path)
+        || variables.probes[probe].path.matches('^/[A-Za-z0-9._/-]*$'))
+    - message: values.autoscaling has a key or a type that is not allowed
+      expression: >-
+        variables.autoscaling.all(key, key == 'enabled'
+        ? type(variables.autoscaling[key]) == bool
+        : key in ['cpu', 'max', 'min'] && type(variables.autoscaling[key]) == int)
+    - message: values.writableDirs has a key that is not allowed
+      expression: variables.writableDirs.all(dir, dir.all(key, key in ['path', 'size']))
+    - message: values.writableDirs has a path that is not a plain path
+      expression: >-
+        variables.writableDirs.all(dir, has(dir.path) && dir.path.matches('^(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+$'))
+    - message: values.writableDirs has a size that is not a number of Mi or Gi
+      expression: variables.writableDirs.all(dir, has(dir.size) && dir.size.matches('^[1-9][0-9]*(Mi|Gi)$'))
+    - message: values.stop has a key that is not allowed or a number that is not whole
+      expression: >-
+        variables.stop.all(key, key in ['graceSeconds', 'waitSeconds'] && type(variables.stop[key]) == int)
+    - message: values.redis has a key or a type that is not allowed
+      expression: >-
+        variables.redis.all(key, key == 'enabled'
+        ? type(variables.redis[key]) == bool
+        : key in ['image', 'memory'])
+    - message: values.redis.image must be the official redis with a tag and a digest
+      expression: >-
+        !has(variables.redis.image)
+        || variables.redis.image.matches('^redis:[A-Za-z0-9_][A-Za-z0-9._-]*@sha256:[a-f0-9]{64}$')
+    - message: values.redis.memory must be a number of Mi or Gi
+      expression: "!has(variables.redis.memory) || variables.redis.memory.matches('^[1-9][0-9]*(Mi|Gi)$')"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: app-releases
+spec:
+  policyName: app-releases
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: apps

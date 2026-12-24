@@ -37,6 +37,7 @@ Find the page for what you see, or for what you want to do.
 | Add or replace a Vultr host               | [Set up a Vultr host](runbooks/set-up-vultr-host.md) |
 | Deploy or restore Appsmith or Outline     | [Backoffice tools](runbooks/backoffice.md)           |
 | Add, change or silence an alert           | [Alerting](guides/alerting.md)                       |
+| Start Flux on a new app cluster           | [Start Flux](runbooks/start-flux.md)                 |
 
 ## I want to understand
 

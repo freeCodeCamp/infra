@@ -6,3 +6,4 @@ k3s/*/apps/*/charts/*/templates/
 k3s/*/apps/*/charts/*/templates/**
 k3s/shared/charts/*/templates/
 k3s/shared/charts/*/templates/**
+k3s/shared/app-cluster/flux-system/gotk-components.yaml
