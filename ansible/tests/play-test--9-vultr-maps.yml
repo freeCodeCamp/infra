@@ -33,6 +33,14 @@
       - {name: client-swa, role: web, ports: [5010], least_conn: true}
       - {name: client-kor, role: web, ports: [5011], least_conn: true}
       - {name: client-ara, role: web, ports: [5012], least_conn: true}
+    test_k3s:
+      stg: [api, socrates, jms-chn, client-esp]
+      prd: [client-eng]
+    test_k3s_ports:
+      api: 31000
+      socrates: 31001
+      jms-chn: 31102
+      client-esp: 31204
     maps_upstreams_path: "{{ test_dir }}/upstreams.yaml"
   tasks:
     - name: Make an empty output directory
@@ -124,3 +132,81 @@
           - (test_upstreams | selectattr('name', 'eq', 'client-' ~ item) | first).servers | length == 3
         quiet: true
       loop: "{{ vultr_maps_web_ports.keys() | list }}"
+
+    - name: Refuse a switched app with no K3s worker
+      ansible.builtin.include_tasks: vultr-maps-refused.yml
+      vars:
+        maps_write: upstreams
+        maps_env: stg
+        vultr_maps_k3s: "{{ test_k3s }}"
+        maps_upstreams_path: "{{ test_dir }}/refused-upstreams.yaml"
+        test_expect: stg-vm-wkr-1
+
+    - name: Refuse a switched name that is no upstream
+      ansible.builtin.include_tasks: vultr-maps-refused.yml
+      vars:
+        maps_write: upstreams
+        maps_env: stg
+        vultr_maps_k3s:
+          stg: [client-xyz]
+          prd: []
+        maps_upstreams_path: "{{ test_dir }}/refused-upstreams.yaml"
+        test_expect: client-xyz
+
+    - name: Add two of the three K3s workers with fake VPC addresses
+      ansible.builtin.add_host:
+        name: "stg-vm-wkr-{{ item }}"
+        maps_vpc_ip: "203.0.113.{{ item }}"
+      loop: [1, 2]
+
+    - name: Refuse a switched app with one K3s worker missing
+      ansible.builtin.include_tasks: vultr-maps-refused.yml
+      vars:
+        maps_write: upstreams
+        maps_env: stg
+        vultr_maps_k3s: "{{ test_k3s }}"
+        maps_upstreams_path: "{{ test_dir }}/refused-upstreams.yaml"
+        test_expect: "['stg-vm-wkr-3']"
+
+    - name: Add the last K3s worker
+      ansible.builtin.add_host:
+        name: stg-vm-wkr-3
+        maps_vpc_ip: 203.0.113.3
+
+    - name: Render the upstream map with some apps on K3s
+      ansible.builtin.include_tasks: ../tasks/vultr-maps.yml
+      vars:
+        maps_write: upstreams
+        maps_env: stg
+        vultr_maps_k3s: "{{ test_k3s }}"
+        maps_upstreams_path: "{{ test_dir }}/k3s-upstreams.yaml"
+
+    - name: Read the upstream map with some apps on K3s
+      ansible.builtin.set_fact:
+        test_switched: "{{ (lookup('ansible.builtin.file', test_dir ~ '/k3s-upstreams.yaml') | from_yaml).nginx_upstreams }}"
+
+    - name: Assert only the switched apps moved to the workers
+      ansible.builtin.assert:
+        that:
+          - test_switched | map(attribute='name') | list == test_upstreams | map(attribute='name') | list
+          - got.servers == want
+          - got.least_conn | default(false) == item.least_conn | default(false)
+        fail_msg: "{{ item.name }}: {{ got }} != {{ want }}"
+        quiet: true
+      vars:
+        got: "{{ test_switched | selectattr('name', 'eq', item.name) | first }}"
+        node_port: "{{ test_k3s_ports[item.name] | default('') }}"
+        want:
+          "{{ ['203.0.113.1:' ~ node_port, '203.0.113.2:' ~ node_port, '203.0.113.3:' ~ node_port] if item.name in test_k3s.stg
+          else (test_upstreams | selectattr('name', 'eq', item.name) | first).servers }}"
+      loop: "{{ test_blocks }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Assert each upstream has its own NodePort in the K3s range
+      ansible.builtin.assert:
+        that:
+          - vultr_maps_k3s_ports.keys() | sort == test_blocks | map(attribute='name') | sort
+          - vultr_maps_k3s_ports.values() | unique | length == test_blocks | length
+          - vultr_maps_k3s_ports.values() | min >= 30000
+          - vultr_maps_k3s_ports.values() | max <= 32767
