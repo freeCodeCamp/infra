@@ -23,6 +23,13 @@
           - k3s_etcd_play_snapshot_retention is defined and k3s_etcd_play_snapshot_retention | int > 0
         fail_msg: "Missing group_vars. Populate inventory/group_vars/{{ variable_host }}.yml"
 
+    - name: Validate the group holds one cluster
+      ansible.builtin.assert:
+        that:
+          - groups[variable_host] | map('extract', hostvars, 'k3s_init_host') | unique | length == 1
+        fail_msg: "{{ variable_host }} must hold one cluster: its hosts name more than one k3s_init_host."
+      run_once: true
+
     - name: Validate the init host is in the group
       ansible.builtin.assert:
         that:
@@ -32,13 +39,8 @@
           k3s_init_host={{ first_host }} holds the datastore; it must be a host
           of {{ variable_host }} and in --limit.
 
-    - name: Put the init host first in the role's server group (the inventory order is not stable)
-      ansible.builtin.add_host:
-        name: "{{ item }}"
-        groups: "k3s_servers_{{ variable_host }}"
-      loop: "{{ [first_host] + (groups[variable_host] | difference([first_host]) | sort) }}"
-      run_once: true
-      changed_when: false
+    - name: Split the hosts into control servers and workers
+      ansible.builtin.include_tasks: tasks/k3s-roles.yml
 
     - name: Validate Tailscale connected
       ansible.builtin.include_tasks: tasks/assert-tailscale.yml
@@ -92,8 +94,22 @@
         that: k3s_version is defined and k3s_version | length > 0
         fail_msg: "No live K3s on {{ first_host }} and no k3s_version in group_vars."
 
-- name: K3s servers - Deploy
+- name: K3s servers - Prepare
   hosts: '{{ variable_host | default("null") }}'
+  gather_facts: true
+  become: true
+  vars:
+    server_group: "k3s_servers_{{ variable_host }}"
+    agent_group: "k3s_agents_{{ variable_host }}"
+  pre_tasks:
+    - name: Apply the AppArmor sysctl
+      ansible.builtin.import_tasks: tasks/k3s-apparmor-sysctl.yml
+      when: k3s_apparmor_sysctl | default(true) | bool
+  roles:
+    - role: k3s.orchestration.prereq
+
+- name: K3s servers - Deploy
+  hosts: 'k3s_servers_{{ variable_host | default("null") }}'
   gather_facts: true
   become: true
   vars:
@@ -108,6 +124,7 @@
     server_group: "k3s_servers_{{ variable_host }}"
     user_kubectl: false
     kubeconfig: "{{ playbook_dir }}/../k3s/{{ galaxy_name }}/.kubeconfig.yaml"
+    k3s_agent_token_file: "{{ (server_config_yaml | from_yaml)['agent-token-file'] | default('') }}"
   pre_tasks:
     - name: Read the etcd S3 settings from 1Password once
       ansible.builtin.set_fact:
@@ -144,11 +161,76 @@
       no_log: true
       when: k3s_etcd_s3_config is defined
 
-    - name: Apply the AppArmor sysctl
-      ansible.builtin.import_tasks: tasks/k3s-apparmor-sysctl.yml
+    - name: Create the K3s config directory for the agent token
+      ansible.builtin.file:
+        path: /etc/rancher/k3s
+        state: directory
+        mode: "0755"
+      when: k3s_agent_token_file | length > 0
+
+    - name: Make the agent token on the first control server
+      ansible.builtin.copy:
+        content: "{{ lookup('ansible.builtin.password', '/dev/null', chars=['0123456789abcdef'], length=64) }}"
+        dest: "{{ k3s_agent_token_file }}"
+        force: false
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      when: k3s_agent_token_file | length > 0 and inventory_hostname == first_host
+
+    - name: Read the agent token of the first control server
+      ansible.builtin.slurp:
+        src: "{{ k3s_agent_token_file }}"
+      register: k3s_first_agent_token
+      delegate_to: "{{ first_host }}"
+      run_once: true
+      no_log: true
+      when: k3s_agent_token_file | length > 0 and not ansible_check_mode
+
+    - name: Copy the agent token to the other control servers
+      ansible.builtin.copy:
+        content: "{{ k3s_first_agent_token.content | b64decode }}"
+        dest: "{{ k3s_agent_token_file }}"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      when:
+        - k3s_agent_token_file | length > 0 and not ansible_check_mode
+        - inventory_hostname != first_host
   roles:
-    - role: k3s.orchestration.prereq
     - role: k3s.orchestration.k3s_server
+
+- name: K3s agents - Join
+  hosts: '{{ variable_host | default("null") }}'
+  gather_facts: true
+  become: true
+  vars:
+    first_host: "{{ k3s_init_host }}"
+    api_endpoint: "{{ hostvars[first_host]['vpc_ip'] }}"
+    extra_agent_args: "--node-ip={{ vpc_ip }} --flannel-iface={{ vpc_iface }}"
+    server_group: "k3s_servers_{{ variable_host }}"
+
+  tasks:
+    - name: Join the workers
+      when: inventory_hostname in groups['k3s_agents_' ~ variable_host] | default([])
+      block:
+        - name: Read the worker join token from the first control server
+          ansible.builtin.slurp:
+            src: /var/lib/rancher/k3s/server/agent-token
+          register: k3s_join_token
+          delegate_to: "{{ first_host }}"
+          check_mode: false
+          no_log: true
+
+        - name: Install the K3s agent
+          ansible.builtin.include_role:
+            name: k3s.orchestration.k3s_agent
+            apply:
+              no_log: true
+          vars:
+            token: "{{ k3s_join_token.content | b64decode | trim }}"
 
 - name: K3s servers - Verify
   hosts: '{{ variable_host | default("null") }}'
@@ -164,7 +246,9 @@
         src: "{{ playbook_dir }}/../k3s/shared/traefik-config.yaml"
         dest: /var/lib/rancher/k3s/server/manifests/traefik-config.yaml
         mode: "0600"
-      when: inventory_hostname == first_host
+      when:
+        - inventory_hostname == first_host
+        - "'traefik' not in (server_config_yaml | from_yaml).disable | default([])"
 
     - name: Wait for every node to report Ready
       ansible.builtin.command: k3s kubectl wait --for=condition=Ready nodes --all --timeout=300s
@@ -175,8 +259,21 @@
       changed_when: false
       when: inventory_hostname == first_host
 
+    - name: Validate every host of the group is a Ready node
+      ansible.builtin.command: k3s kubectl get nodes --no-headers
+      register: node_list
+      retries: 30
+      delay: 10
+      until: node_list.stdout_lines | select('match', '^\S+\s+Ready[,\s]') | list | length
+        == groups[variable_host] | length
+      changed_when: false
+      when:
+        - inventory_hostname == first_host
+        - ansible_limit is not defined
+        - not ansible_check_mode
+
     - name: Save an etcd snapshot
-      ansible.builtin.command: k3s etcd-snapshot save --name "play-{{ ansible_play_hosts | length }}-servers"
+      ansible.builtin.command: k3s etcd-snapshot save --name "play-{{ groups['k3s_servers_' ~ variable_host] | length }}-servers"
       changed_when: true
       when: inventory_hostname == first_host
 

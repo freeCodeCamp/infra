@@ -83,7 +83,7 @@ The commands are for macOS with [Homebrew](https://brew.sh).
    **You see:** `OpenTofu has been successfully initialized!`\
    **If not:** `direnv` did not load the keys. Do step 4 again for that folder.
 
-6. Do steps 4 and 5 again for `terraform/prd-vultr`, `terraform/ops-swarm-vultr`, `terraform/ops-o11y-vultr` and `terraform/tst-vultr`.
+6. Do steps 4 and 5 again for `terraform/prd-vultr`, `terraform/ops-swarm-vultr`, `terraform/ops-o11y-vultr`, `terraform/tst-vultr`, `terraform/tst-k3s-vultr`, `terraform/stg-k3s-vultr` and `terraform/prd-k3s-vultr`.
 
 ## Connect to the Swarm
 

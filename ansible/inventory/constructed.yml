@@ -6,12 +6,21 @@ groups:
   ops_o11y_vultr: "vultr_label | default('') is match('^ops-vm-o11y-[0-9]+$')"
   vultr_pxy: "vultr_label | default('') is match('^(stg|prd)-vm-pxy-[0-9]+$')"
   vultr_fleet: "vultr_label | default('') is match('^(stg|prd|tst)-vm-[a-z]+-[0-9]+$')"
+  k3s_apps: "vultr_label | default('') is match('^(stg|prd|tst)-vm-(ctl|wkr)-[0-9]+$')"
+  stg_k3s: "vultr_label | default('') is match('^stg-vm-(ctl|wkr)-[0-9]+$')"
+  prd_k3s: "vultr_label | default('') is match('^prd-vm-(ctl|wkr)-[0-9]+$')"
+  tst_k3s: "vultr_label | default('') is match('^tst-vm-(ctl|wkr)-[0-9]+$')"
 
 compose:
   vultr_constructed: "true"
   node_exporter_systemd_unit_include:
     "'^(cron|docker|fail2ban|fluent-bit|k3s|node_exporter|ssh|tailscaled)[.]service'
-    if vultr_label | default('') is match('^ops-vm-o11y-[0-9]+$') else not_an_o11y_host"
+    if vultr_label | default('') is match('^ops-vm-o11y-[0-9]+$') else
+    ('^(cron|docker|fail2ban|fluent-bit|k3s(-agent)?|node_exporter|ssh|tailscaled)[.]service'
+    if vultr_label | default('') is match('^(stg|prd|tst)-vm-(ctl|wkr)-[0-9]+$') else not_a_k3s_host)"
+  ansible_host:
+    "(vultr_internal_ip | default('') or 'no-private-address.invalid')
+    if vultr_label | default('') is match('^(stg|prd|tst)-vm-(ctl|wkr)-[0-9]+$') else not_a_k3s_app_host"
 
 keyed_groups:
   - key: "vultr_label | regex_replace('-[0-9]+$', '') | replace('-vm-', '_')

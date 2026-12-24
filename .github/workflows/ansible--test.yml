@@ -142,6 +142,11 @@ jobs:
           source .venv/bin/activate
           ansible-playbook --check tests/play-test--13-k3s-gate.yml
 
+      - name: Unit Test the K3s App Cluster
+        run: |
+          source .venv/bin/activate
+          TF_VAR_vpc_cidr=10.99.0.0/24 ansible-playbook --check -i tests/inventory/fixture.yml -i inventory/constructed.yml tests/play-test--20-k3s-cluster.yml
+
       - name: Unit Test the Swarm Wait After a Reboot
         run: |
           source .venv/bin/activate

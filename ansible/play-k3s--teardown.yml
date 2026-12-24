@@ -17,23 +17,33 @@
           - confirm_teardown | default('') == variable_host
         fail_msg: "This resets every host in {{ variable_host }}. Pass -e confirm_teardown={{ variable_host }} to continue."
 
+    - name: Require one cluster in the target group
+      ansible.builtin.assert:
+        that:
+          - groups[variable_host] | map('extract', hostvars) | map(attribute='k3s_init_host', default='') | unique | length == 1
+        fail_msg: "{{ variable_host }} must hold one cluster: its hosts name more than one k3s_init_host."
+      run_once: true
+
 - name: "K3s teardown Snapshot"
   hosts: "{{ variable_host | default('null') }}"
   gather_facts: false
   become: true
   any_errors_fatal: true
+  vars:
+    k3s_datastore_host: "{{ k3s_init_host | default((groups[variable_host] | default([inventory_hostname]))[0]) }}"
   tasks:
     - name: Check for an embedded etcd datastore
       ansible.builtin.stat:
         path: /var/lib/rancher/k3s/server/db/etcd
       register: k3s_etcd
+      delegate_to: "{{ k3s_datastore_host }}"
       run_once: true
 
     - name: Fail without an etcd datastore to snapshot
       ansible.builtin.assert:
         that:
           - k3s_etcd.stat.exists or skip_snapshot | default(false) | bool
-        fail_msg: "{{ inventory_hostname }} has no embedded etcd. Pass -e skip_snapshot=true to reset without a snapshot."
+        fail_msg: "{{ k3s_datastore_host }} has no embedded etcd. Pass -e skip_snapshot=true to reset without a snapshot."
         quiet: true
       run_once: true
 
@@ -41,6 +51,7 @@
       ansible.builtin.command:
         cmd: k3s etcd-snapshot save --name pre-teardown --etcd-snapshot-dir /var/backups/k3s
       changed_when: true
+      delegate_to: "{{ k3s_datastore_host }}"
       run_once: true
       when: not skip_snapshot | default(false) | bool
 
@@ -90,10 +101,12 @@
   hosts: "{{ variable_host | default('null') }}[0]"
   gather_facts: false
   become: false
+  vars:
+    k3s_datastore_host: "{{ k3s_init_host | default((groups[variable_host] | default([inventory_hostname]))[0]) }}"
   tasks:
     - name: Remove local kubeconfig
       ansible.builtin.file:
-        path: "{{ playbook_dir }}/../k3s/{{ galaxy_name }}/.kubeconfig.yaml"
+        path: "{{ playbook_dir }}/../k3s/{{ hostvars[k3s_datastore_host].galaxy_name }}/.kubeconfig.yaml"
         state: absent
       delegate_to: localhost
-      when: galaxy_name is defined
+      when: hostvars[k3s_datastore_host].galaxy_name is defined

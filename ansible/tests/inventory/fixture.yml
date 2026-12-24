@@ -26,3 +26,49 @@ provider_vultr:
       vultr_label: ops-vm-swarm-mgr-1
     ops-vm-o11y-1:
       vultr_label: ops-vm-o11y-1
+    stg-vm-pxy-1:
+      vultr_label: stg-vm-pxy-1
+      vultr_main_ip: 198.51.100.11
+    prd-vm-pxy-1:
+      vultr_label: prd-vm-pxy-1
+      vultr_main_ip: 198.51.100.12
+    tst-vm-ctl-1:
+      vultr_label: tst-vm-ctl-1
+      vultr_main_ip: 198.51.100.21
+      vultr_internal_ip: 192.0.2.21
+      ansible_host: 198.51.100.21
+    tst-vm-ctl-2:
+      vultr_label: tst-vm-ctl-2
+      vultr_main_ip: 198.51.100.22
+      vultr_internal_ip: 192.0.2.22
+      ansible_host: 198.51.100.22
+    tst-vm-ctl-3:
+      vultr_label: tst-vm-ctl-3
+      vultr_main_ip: 198.51.100.23
+      vultr_internal_ip: 192.0.2.23
+      ansible_host: 198.51.100.23
+    tst-vm-wkr-1:
+      vultr_label: tst-vm-wkr-1
+      vultr_main_ip: 198.51.100.31
+      vultr_internal_ip: 192.0.2.31
+      ansible_host: 198.51.100.31
+    tst-vm-wkr-2:
+      vultr_label: tst-vm-wkr-2
+      vultr_main_ip: 198.51.100.32
+      vultr_internal_ip: 192.0.2.32
+      ansible_host: 198.51.100.32
+    tst-vm-wkr-3:
+      vultr_label: tst-vm-wkr-3
+      vultr_main_ip: 198.51.100.33
+      vultr_internal_ip: ""
+      ansible_host: 198.51.100.33
+    stg-vm-ctl-1:
+      vultr_label: stg-vm-ctl-1
+      vultr_main_ip: 198.51.100.41
+      vultr_internal_ip: 192.0.2.41
+      ansible_host: 198.51.100.41
+    prd-vm-wkr-1:
+      vultr_label: prd-vm-wkr-1
+      vultr_main_ip: 198.51.100.51
+      vultr_internal_ip: 192.0.2.51
+      ansible_host: 198.51.100.51

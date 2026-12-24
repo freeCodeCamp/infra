@@ -10,14 +10,37 @@
       tst_mgr: [tst-vm-mgr-1]
       tst_swm: [tst-vm-swm-1]
       stg_api: [stg-vm-api-1]
-      prd_pxy: [prd-vm-pxy-2]
+      stg_pxy: [stg-vm-pxy-1]
+      prd_pxy: [prd-vm-pxy-1, prd-vm-pxy-2]
       prd_soc: [prd-vm-soc-1]
       prd_nws: [prd-vm-nws-1]
       stg_web: [stg-vm-web-1]
       prd_web: [prd-vm-web-1]
       ops_swarm_mgr: [ops-vm-swarm-mgr-1]
       ops_o11y_vultr: [ops-vm-o11y-1]
-      vultr_pxy: [prd-vm-pxy-2]
+      vultr_pxy: [stg-vm-pxy-1, prd-vm-pxy-1, prd-vm-pxy-2]
+      tst_ctl: [tst-vm-ctl-1, tst-vm-ctl-2, tst-vm-ctl-3]
+      tst_wkr: [tst-vm-wkr-1, tst-vm-wkr-2, tst-vm-wkr-3]
+      stg_ctl: [stg-vm-ctl-1]
+      prd_wkr: [prd-vm-wkr-1]
+      tst_k3s:
+        - tst-vm-ctl-1
+        - tst-vm-ctl-2
+        - tst-vm-ctl-3
+        - tst-vm-wkr-1
+        - tst-vm-wkr-2
+        - tst-vm-wkr-3
+      stg_k3s: [stg-vm-ctl-1]
+      prd_k3s: [prd-vm-wkr-1]
+      k3s_apps:
+        - tst-vm-ctl-1
+        - tst-vm-ctl-2
+        - tst-vm-ctl-3
+        - tst-vm-wkr-1
+        - tst-vm-wkr-2
+        - tst-vm-wkr-3
+        - stg-vm-ctl-1
+        - prd-vm-wkr-1
       vultr_fleet:
         - tst-vm-pxy-1
         - tst-vm-mgr-1
@@ -28,6 +51,16 @@
         - prd-vm-nws-1
         - stg-vm-web-1
         - prd-vm-web-1
+        - stg-vm-pxy-1
+        - prd-vm-pxy-1
+        - tst-vm-ctl-1
+        - tst-vm-ctl-2
+        - tst-vm-ctl-3
+        - tst-vm-wkr-1
+        - tst-vm-wkr-2
+        - tst-vm-wkr-3
+        - stg-vm-ctl-1
+        - prd-vm-wkr-1
   tasks:
     - name: Assert each group holds exactly its expected hosts
       ansible.builtin.assert:
