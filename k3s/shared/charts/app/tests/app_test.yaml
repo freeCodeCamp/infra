@@ -1,0 +1,228 @@
+suite: app
+release:
+  name: web
+templates:
+  - deployment.yaml
+  - service.yaml
+  - redis.yaml
+  - hpa.yaml
+  - onepassworditem.yaml
+tests:
+  - it: pulls the image and keeps the copy count
+    template: deployment.yaml
+    values:
+      - ../examples/api.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: registry.digitalocean.com/example/learn-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      - equal:
+          path: spec.template.spec.imagePullSecrets
+          value:
+            - name: docr
+      - equal:
+          path: spec.replicas
+          value: 6
+  - it: updates with every copy up, on pods the Service finds
+    template: deployment.yaml
+    values:
+      - ../examples/api.yaml
+    asserts:
+      - equal:
+          path: spec.strategy
+          value: { type: RollingUpdate, rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } }
+      - equal:
+          path: spec.template.metadata.labels
+          value:
+            app.kubernetes.io/name: app
+            app.kubernetes.io/instance: web
+            app.kubernetes.io/component: app
+  - it: locks down the app
+    template: deployment.yaml
+    values:
+      - ../examples/socrates.yaml
+    asserts: &locked
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.template.spec.securityContext.seccompProfile.type
+          value: RuntimeDefault
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+  - it: locks down Redis
+    template: redis.yaml
+    documentIndex: 0
+    values:
+      - ../examples/socrates.yaml
+    asserts: *locked
+  - it: refuses the root user
+    template: deployment.yaml
+    values:
+      - ../examples/news.yaml
+    set:
+      runAsUser: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: "/runAsUser': minimum"
+  - it: refuses an image without a digest
+    template: deployment.yaml
+    values:
+      - ../examples/news.yaml
+    set:
+      image.digest: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "/image/digest"
+  - it: hands the copy count to the autoscaler
+    values:
+      - ../examples/api.yaml
+    set:
+      autoscaling: { enabled: true, min: 6, max: 9, cpu: 70 }
+    asserts:
+      - notExists:
+          path: spec.replicas
+        template: deployment.yaml
+      - equal:
+          path: spec.scaleTargetRef
+          value: { apiVersion: apps/v1, kind: Deployment, name: web }
+        template: hpa.yaml
+      - equal:
+          path: spec.minReplicas
+          value: 6
+        template: hpa.yaml
+  - it: refuses autoscaling without a CPU request
+    template: deployment.yaml
+    values:
+      - ../examples/news.yaml
+    set:
+      resources.requests.cpu: ""
+      autoscaling: { enabled: true, min: 3, max: 6, cpu: 70 }
+    asserts:
+      - failedTemplate:
+          errorPattern: resources.requests.cpu is required
+  - it: probes with the times of the app
+    template: deployment.yaml
+    values:
+      - ../examples/learn.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe.failureThreshold
+          value: 60
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe
+          value:
+            httpGet: { path: /, port: http }
+            periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: 6
+  - it: waits for a slow answer before it takes a copy out
+    template: deployment.yaml
+    values:
+      - ../examples/api.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.timeoutSeconds
+          value: 10
+  - it: mounts the writable folders and asks for their space
+    template: deployment.yaml
+    values:
+      - ../examples/learn.yaml
+    set:
+      resources.requests.ephemeral-storage: 1Gi
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content: { name: writable-0, emptyDir: { sizeLimit: 4Gi } }
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: { name: writable-0, mountPath: /cache }
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests["ephemeral-storage"]
+          value: 5376Mi
+  - it: sends traffic to the app copies only
+    template: service.yaml
+    values:
+      - ../examples/socrates.yaml
+    asserts:
+      - equal:
+          path: spec.selector
+          value:
+            app.kubernetes.io/name: app
+            app.kubernetes.io/instance: web
+            app.kubernetes.io/component: app
+      - equal:
+          path: spec.ports
+          value:
+            - name: http
+              port: 3001
+              targetPort: http
+              nodePort: 31001
+  - it: connects the app to its Redis
+    values:
+      - ../examples/socrates.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: PORT, value: "3001" }
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: REDIS_URL, value: "redis://web-redis:6379" }
+        template: deployment.yaml
+      - equal:
+          path: metadata.name
+          value: web-redis
+        template: redis.yaml
+        documentSelector: { path: kind, value: Service }
+      - equal:
+          path: spec.selector["app.kubernetes.io/component"]
+          value: redis
+        template: redis.yaml
+        documentSelector: { path: kind, value: Service }
+      - equal:
+          path: spec.ports[0].port
+          value: 6379
+        template: redis.yaml
+        documentSelector: { path: kind, value: Service }
+      - equal:
+          path: spec.type
+          value: ClusterIP
+        template: redis.yaml
+        documentSelector: { path: kind, value: Service }
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value: [--save, "", --appendonly, "no", --maxmemory, "214748364", --maxmemory-policy, allkeys-lru, --protected-mode, "no"]
+        template: redis.yaml
+        documentSelector: { path: kind, value: Deployment }
+  - it: gives the app the secret of its release
+    values:
+      - ../examples/api.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].envFrom
+          value:
+            - secretRef: { name: web }
+        template: deployment.yaml
+      - equal:
+          path: metadata.name
+          value: web
+        template: onepassworditem.yaml
+      - equal:
+          path: spec.itemPath
+          value: vaults/example/items/api
+        template: onepassworditem.yaml
+  - it: waits for no secret without an item path
+    template: deployment.yaml
+    values:
+      - ../examples/news.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].envFrom
