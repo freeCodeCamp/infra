@@ -38,6 +38,7 @@ Find the page for what you see, or for what you want to do.
 | Build an app cluster                      | [Build an app cluster](runbooks/build-app-cluster.md) |
 | Deploy or restore Appsmith or Outline     | [Backoffice tools](runbooks/backoffice.md)           |
 | Add, change or silence an alert           | [Alerting](guides/alerting.md)                       |
+| Start Flux on a new app cluster           | [Start Flux](runbooks/start-flux.md)                 |
 
 ## I want to understand
 

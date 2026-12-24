@@ -18,3 +18,4 @@ docs/architecture/dns.md|100\.100\.100\.100|Tailscale MagicDNS resolver, same on
 docs/architecture/private-network.md|10\.4[23]\.0\.0/16|K3s default cluster-cidr and service-cidr
 docs/architecture/private-network.md|100\.64\.0\.0/10|Tailscale CGNAT range, generic
 docs/architecture/private-network.md|10\.60\.0\.0/16|Docker Swarm overlay address pool, inside each host only, not the VPC range
+k3s/shared/app-cluster/guards/network.yaml|10\.0\.0\.0/8|172\.16\.0\.0/12|192\.168\.0\.0/16|100\.64\.0\.0/10|all private ranges and the CGNAT range, generic

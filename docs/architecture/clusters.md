@@ -95,6 +95,8 @@ flowchart LR
 
 The chart version is `targetRevision` in each `application.yaml`. Argo CD does not manage k3s or the Tailscale Services: [Ansible](../guides/ansible.md) does.
 
+The app clusters use Flux, not Argo CD: [Start Flux on an app cluster](../runbooks/start-flux.md).
+
 ## Where the files are
 
 ```text
@@ -107,5 +109,6 @@ k3s/
 ├── ops-backoffice-tools/
 │   ├── apps/                Appsmith and Outline
 │   └── cluster/             Longhorn
-└── shared/                  Traefik settings
+├── <env>-apps-vultr/        what differs in the Flux setup of each app cluster
+└── shared/                  Traefik settings, the app chart, and the Flux files of all app clusters
 ```

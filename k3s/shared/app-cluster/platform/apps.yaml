@@ -1,0 +1,67 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: api
+  namespace: apps
+spec:
+  interval: 10m
+  retryInterval: 5m
+  timeout: 20m
+  path: ./${env}/api
+  prune: true
+  wait: true
+  serviceAccountName: releases
+  sourceRef:
+    kind: GitRepository
+    name: releases
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: learn
+  namespace: apps
+spec:
+  interval: 10m
+  retryInterval: 5m
+  timeout: 20m
+  path: ./${env}/learn
+  prune: true
+  wait: true
+  serviceAccountName: releases
+  sourceRef:
+    kind: GitRepository
+    name: releases
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: news
+  namespace: apps
+spec:
+  interval: 10m
+  retryInterval: 5m
+  timeout: 20m
+  path: ./${env}/news
+  prune: true
+  wait: true
+  serviceAccountName: releases
+  sourceRef:
+    kind: GitRepository
+    name: releases
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: socrates
+  namespace: apps
+spec:
+  interval: 10m
+  retryInterval: 5m
+  timeout: 20m
+  path: ./${env}/socrates
+  prune: true
+  wait: true
+  serviceAccountName: releases
+  sourceRef:
+    kind: GitRepository
+    name: releases

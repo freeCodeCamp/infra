@@ -1,0 +1,82 @@
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: commit-status
+  namespace: apps
+spec:
+  type: github
+  address: https://github.com/freeCodeCamp/releases
+  commitStatusExpr: "'${env}/' + event.involvedObject.name"
+  secretRef:
+    name: flux-github-app
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: commit-status
+  namespace: apps
+spec:
+  eventSeverity: info
+  providerRef:
+    name: commit-status
+  eventSources:
+    - kind: Kustomization
+      name: "*"
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: google-chat
+  namespace: apps
+spec:
+  type: googlechat
+  secretRef:
+    name: google-chat
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: google-chat
+  namespace: apps
+spec:
+  eventMetadata:
+    cluster: ${env}-apps-vultr
+  eventSeverity: error
+  providerRef:
+    name: google-chat
+  eventSources:
+    - kind: Kustomization
+      name: "*"
+    - kind: HelmRelease
+      name: "*"
+    - kind: GitRepository
+      name: "*"
+    - kind: OCIRepository
+      name: "*"
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: google-chat
+  namespace: flux-system
+spec:
+  type: googlechat
+  secretRef:
+    name: google-chat
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: google-chat
+  namespace: flux-system
+spec:
+  eventMetadata:
+    cluster: ${env}-apps-vultr
+  eventSeverity: error
+  providerRef:
+    name: google-chat
+  eventSources:
+    - kind: GitRepository
+      name: "*"
+    - kind: Kustomization
+      name: "*"

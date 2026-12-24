@@ -1,0 +1,32 @@
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: flux-github-app
+  namespace: apps
+spec:
+  itemPath: vaults/${env}-apps/items/flux-github-app
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: google-chat
+  namespace: apps
+spec:
+  itemPath: vaults/${env}-apps/items/google-chat
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: docr
+  namespace: apps
+type: kubernetes.io/dockerconfigjson
+spec:
+  itemPath: vaults/${env}-apps/items/docr
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: google-chat
+  namespace: flux-system
+spec:
+  itemPath: vaults/${env}-apps/items/google-chat
