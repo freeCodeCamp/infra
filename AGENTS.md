@@ -4,6 +4,7 @@ Docs index is `docs/README.md`.
 
 - When a change alters an operator step, update its runbook or guide in the same commit.
 - Run each command from the repo root, except Ansible commands: run those from `ansible/`.
+- Provision new infrastructure, such as a server or a cluster, from the operator's machine, never from CI. Run routine work, such as housekeeping and image builds, in CI.
 - Write standard-toolchain commands. Do not add a `justfile`.
 - Keep `.scratchpad/` content out of commits, pull requests and issues.
 
