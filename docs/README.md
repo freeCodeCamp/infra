@@ -15,6 +15,7 @@ Find the page for what you see, or for what you want to do.
 | A public site is down                            | [ProbeFailed](runbooks/19-o11y-alerts.md#probefailed)                       |
 | Many 5xx errors                                  | [NginxHigh5xxRate](runbooks/19-o11y-alerts.md#nginxhigh5xxrate)             |
 | A bad client or API release                      | [Roll back a release](runbooks/release.md#rollback)                         |
+| One app on an app cluster fails                  | [Fix an app by hand](runbooks/emergency.md)                                 |
 | A bad API secret                                 | [Roll back the API](runbooks/deploy-api.md#rollback)                        |
 | Swarm tasks that stay `Rejected`                 | [Stray overlay device](runbooks/fix-host.md#stray-overlay-device)           |
 | A host that is not on the tailnet                | [Rejoin the tailnet](runbooks/fix-host.md#rejoin-the-tailnet)               |

@@ -2,7 +2,7 @@
 
 You get a k3s cluster of 3 control servers and 3 workers for one environment, from an empty account.
 
-**[Once](#1-once-the-firewall-group)** · **[Servers](#2-the-servers)** · **[k3s](#4-install-k3s)** · **[Checks](#5-check-the-cluster)** · **[Problems](#problems)**
+**[Once](#1-once-the-firewall-group)** · **[Servers](#2-the-servers)** · **[k3s](#4-install-k3s)** · **[Checks](#5-check-the-cluster)** · **[Limited login](#make-the-limited-login)** · **[Renewal](#renew-the-certificate-after-9-months)** · **[Problems](#problems)**
 
 To get back a lost cluster, build it again with this runbook. The local etcd snapshots are only for a broken upgrade.
 
@@ -110,6 +110,67 @@ Go back to the root of `infra`.
 
 > [!IMPORTANT]
 > Build `tst` and `stg` first. Start `prd` only when each check passes on them.
+
+## Make the limited login
+
+The limited login is for [an emergency](emergency.md). It is a copy of the admin file that acts as one named person with few rights. The names and the rights are in `k3s/shared/app-cluster/guards/emergency.yaml`. It works after you [start Flux](start-flux.md).
+
+> [!CAUTION]
+> Do not give this file to another person. It still holds the full admin key, and a person can remove the limit. The limit prevents mistakes only.
+
+Do these steps from the root of `infra`. Do them again each time the play of [part 4](#4-install-k3s) writes a new admin file.
+
+1. Copy the admin file. If the folder is there already, leave out the first command.
+
+   ```bash
+   mkdir k3s/<env>-apps-vultr/emergency
+   cp k3s/<env>-apps-vultr/.kubeconfig.yaml k3s/<env>-apps-vultr/emergency/.kubeconfig.yaml
+   ```
+
+2. Limit the copy. Replace `<name>` with your name in the list of `emergency.yaml`.
+
+   ```bash
+   kubectl config set users.<env>-apps-vultr.act-as <name>@github --kubeconfig k3s/<env>-apps-vultr/emergency/.kubeconfig.yaml
+   ```
+
+3. After Flux runs, check the limit.
+
+   ```bash
+   kubectl --kubeconfig k3s/<env>-apps-vultr/emergency/.kubeconfig.yaml --namespace apps get pods
+   kubectl --kubeconfig k3s/<env>-apps-vultr/emergency/.kubeconfig.yaml get nodes
+   ```
+
+   **You see:** the pods, then `nodes is forbidden: User "<name>@github"`.\
+   **If not:** do not use the file. If it shows the nodes, do step 2 again.
+
+The login can look at the apps, restart them, change their Deployments, and stop and start Flux for them. A person who changes a Deployment can reach and change every secret in the namespace `apps`. A person who changes a Kustomization can remove an app.
+
+## Renew the certificate after 9 months
+
+The certificate in both files ends 365 days after the build. k3s renews it only at a restart in the last 120 days. Do these steps between day 245 and day 365.
+
+1. Restart k3s on the first control server.
+
+   ```bash
+   cd ansible
+   ansible <env>-vm-ctl-1 -i inventory/vultr.yml -i inventory/constructed.yml --become -a "systemctl restart k3s"
+   ```
+
+2. Wait until each node is `Ready`. Then do step 1 for `<env>-vm-ctl-2`, wait again, and do it for `<env>-vm-ctl-3`.
+
+   ```bash
+   kubectl --kubeconfig ../k3s/<env>-apps-vultr/.kubeconfig.yaml get nodes
+   ```
+
+3. Restart k3s on the first worker. Its own certificate has the same end date.
+
+   ```bash
+   ansible <env>-vm-wkr-1 -i inventory/vultr.yml -i inventory/constructed.yml --become -a "systemctl restart k3s-agent"
+   ```
+
+4. Wait until each node is `Ready`. Then do step 3 for `<env>-vm-wkr-2`, wait again, and do it for `<env>-vm-wkr-3`.
+5. Run the play of [part 4](#4-install-k3s) again. It writes the new admin file.
+6. Go back to the root of `infra`, and [make the limited login](#make-the-limited-login) again.
 
 ## Problems
 

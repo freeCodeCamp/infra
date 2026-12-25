@@ -100,21 +100,7 @@ Do not run it again later. Flux updates itself from `main`.
 
 ## Pause an app
 
-Pause an app before you change it by hand. While it is paused, a commit in `releases` does not change it.
-
-1. Pause the app.
-
-   ```bash
-   flux --kubeconfig k3s/tst-apps-vultr/.kubeconfig.yaml --namespace apps suspend kustomization api
-   flux --kubeconfig k3s/tst-apps-vultr/.kubeconfig.yaml --namespace apps suspend helmrelease api
-   ```
-
-2. Resume it. Flux puts back what Git says.
-
-   ```bash
-   flux --kubeconfig k3s/tst-apps-vultr/.kubeconfig.yaml --namespace apps resume helmrelease api
-   flux --kubeconfig k3s/tst-apps-vultr/.kubeconfig.yaml --namespace apps resume kustomization api
-   ```
+Pause an app before you change it by hand. While it is paused, a commit in `releases` does not change it. The steps to pause an app, change it and start it again are in [Fix an app by hand in an emergency](emergency.md#3-stop-flux-for-the-app).
 
 Flux puts back a change to a Deployment only if the app file has `driftDetection.mode: enabled`.
 
