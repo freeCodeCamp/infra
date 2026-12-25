@@ -3,5 +3,6 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - accounts.yaml
+  - emergency.yaml
   - policy.yaml
   - network.yaml
