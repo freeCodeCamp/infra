@@ -20,6 +20,9 @@ The staging run calls [`run-gantry-stg`](../guides/oncall.md#deploy-hooks), whic
 
 If you changed `stack-socrates.yml` and no secret, start at step 2.
 
+> [!IMPORTANT]
+> The API sends `API_KEY` under the name `SOCRATES_API_KEY`. When you change `API_KEY`, put the same value in the API secrets and [deploy the API](deploy-api.md) in the same environment. Hints fail until both have the new value.
+
 ## 1. Staging
 
 1. Change the secret.
@@ -36,6 +39,12 @@ If you changed `stack-socrates.yml` and no secret, start at step 2.
 
    **You see:** `converged` for each of the three services, after some minutes.\
    **If not:** go to [Problems](#problems).
+
+3. **If you changed `API_KEY`,** save it in GitHub too. The deploy workflow uses it for its hint check.
+
+   ```bash
+   sops exec-env ../infra-secrets/docker/oldeworld/socrates-stg.enc.env 'printf %s "$API_KEY" | gh secret set SOCRATES_API_KEY -R freeCodeCamp/socrates -e stg-socrates'
+   ```
 
 ## 2. Review
 
@@ -64,12 +73,18 @@ If you changed `stack-socrates.yml` and no secret, start at step 2.
    **You see:** `converged` for each of the three services.\
    **If not:** go to [Problems](#problems).
 
-3. Get a hint on <https://www.freecodecamp.org/learn>.
+3. **If you changed `API_KEY`,** save it in GitHub too.
+
+   ```bash
+   sops exec-env ../infra-secrets/docker/oldeworld/socrates-prd.enc.env 'printf %s "$API_KEY" | gh secret set SOCRATES_API_KEY -R freeCodeCamp/socrates -e prd-socrates'
+   ```
+
+4. Get a hint on <https://www.freecodecamp.org/learn>.
 
    **If it does not work:** do the [Rollback](#rollback).
 
-4. **If the old value leaked,** revoke it at its provider. After that, do not roll back to it.
-5. Commit and push the secrets files in `infra-secrets`.
+5. **If the old value leaked,** revoke it at its provider. After that, do not roll back to it.
+6. Commit and push the secrets files in `infra-secrets`.
 
 ## Rollback
 
@@ -83,7 +98,7 @@ If you changed `stack-socrates.yml` and no secret, start at step 2.
    docker --context vultr service rollback prd-socrates_svc-socrates-bravo
    ```
 
-2. Put the old value back with `sops edit`. If you do not, the next deploy uses the bad one.
+2. Put the old value back with `sops edit`. If you do not, the next deploy uses the bad one. If it is `API_KEY`, save it in GitHub again, put it back in the API secrets and [deploy the API](deploy-api.md).
 
 3. Get a hint again.
 
@@ -95,7 +110,7 @@ If you changed `stack-socrates.yml` and no secret, start at step 2.
 | --- | --- |
 | `rollback` in the output | The new secret stopped Socrates, and Docker put the old one back. Read the logs, correct the secret, and deploy again. |
 | `SENTRY_ENVIRONMENT must be set` | The secrets file has no value for that name. Add it. |
-| `redis reconnecting` in the logs | Redis on that server is down, although `/health` shows `ok`. Do not deploy until it runs. See [Socrates and Redis](../guides/swarm.md#socrates-and-redis). |
+| `redis reconnecting` in the logs | Redis on that server is down. `/health` shows `ok`, but `/health/ready` answers `503` from a task on that server. Do not deploy until it runs. See [Socrates and Redis](../guides/swarm.md#socrates-and-redis). |
 | `could not be accessed on a registry` | Log Docker in to the registry: [Set up your laptop](../guides/laptop-setup.md#log-in-to-the-registry). |
 
 Read the logs:
