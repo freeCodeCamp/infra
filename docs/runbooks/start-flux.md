@@ -112,7 +112,7 @@ Flux puts back a change to a Deployment only if the app file has `driftDetection
 All three clusters share the files in `k3s/shared/app-cluster`. A change there reaches `tst`, `stg` and `prd` at the merge. Use one word in small letters as the name of the app.
 
 1. If the app has secrets, add an item with the name of the app to the vaults `tst-apps`, `stg-apps` and `prd-apps`.
-2. In `releases`, add the folders `tst/<app>`, `stg/<app>` and `prd/<app>`, each with a `kustomization.yaml` and the app file.
+2. In `releases`, add the folders `tst/<app>`, `stg/<app>` and `prd/<app>`, each with a `kustomization.yaml`, the app file and `good/<app>.json` with the text `[]`. Add the app to the list `app` in `.github/workflows/app.yml`.
 3. In `infra`, change these two files in one pull request. Write `${env}` where the cluster name `tst`, `stg` or `prd` belongs.
    - `k3s/shared/app-cluster/platform/apps.yaml`: add a Kustomization for the app, with the path `./${env}/<app>`.
    - `k3s/shared/app-cluster/guards/policy.yaml`: add the app to the table `apps`, with its image names, its item and the names of its settings. If the app has no secrets, leave `item` empty.
