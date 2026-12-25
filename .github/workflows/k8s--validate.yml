@@ -16,10 +16,27 @@ jobs:
   validate:
     name: K8s -- Manifest Validation
     runs-on: ubuntu-latest
+    env:
+      K8S_VERSION: 1.32.0
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Checkout the Kubernetes schemas
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: yannh/kubernetes-json-schema
+          path: .schemas/kubernetes
+          sparse-checkout: v${{ env.K8S_VERSION }}-standalone-strict
+          persist-credentials: false
+
+      - name: Checkout the custom resource schemas
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: datreeio/CRDs-catalog
+          path: .schemas/custom
+          persist-credentials: false
 
       - name: Install kubeconform
         run: |
@@ -28,14 +45,15 @@ jobs:
 
       - name: Validate K8s manifests
         run: |
+          ls ".schemas/kubernetes/v$K8S_VERSION-standalone-strict/deployment-apps-v1.json" .schemas/custom/external-secrets.io/externalsecret_v1.json
           kubeconform \
             -summary \
             -output text \
             -strict \
             -ignore-missing-schemas \
-            -kubernetes-version 1.32.0 \
-            -schema-location default \
-            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            -kubernetes-version "$K8S_VERSION" \
+            -schema-location '.schemas/kubernetes/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}.json' \
+            -schema-location '.schemas/custom/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
             -ignore-filename-pattern 'kustomization\.yaml' \
             -ignore-filename-pattern 'kustomizeconfig\.yaml' \
             -ignore-filename-pattern '\.kubeconfig\.yaml' \
