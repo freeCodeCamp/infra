@@ -6,6 +6,8 @@ imagePullSecrets: []
 
 replicas: 3
 
+restartedAt: ""
+
 resources: {}
 
 runAsUser: 1000

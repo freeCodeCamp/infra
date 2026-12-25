@@ -34,6 +34,10 @@ spec:
     metadata:
       labels:
         {{- include "app.labels" $labels | nindent 8 }}
+      {{- with .Values.restartedAt }}
+      annotations:
+        freecodecamp.org/restarted-at: {{ . | quote }}
+      {{- end }}
     spec:
       automountServiceAccountToken: false
       {{- with .Values.imagePullSecrets }}
