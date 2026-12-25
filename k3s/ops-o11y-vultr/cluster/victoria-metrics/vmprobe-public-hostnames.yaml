@@ -20,7 +20,7 @@ spec:
         - https://www.freecodecamp.org/
         - https://api.freecodecamp.org/status/ping
         - https://chinese.freecodecamp.org/
-        - https://socrates.freecodecamp.org/
+        - https://socrates.freecodecamp.org/health/ready
         - https://blog.freecodecamp.org/
         - https://chapter.freecodecamp.org/
         - https://guide.freecodecamp.org/
@@ -58,5 +58,5 @@ spec:
         - https://www.freecodecamp.dev/
         - https://api.freecodecamp.dev/status/ping
         - https://chinese.freecodecamp.dev/
-        - https://socrates.freecodecamp.dev/
+        - https://socrates.freecodecamp.dev/health/ready
         - https://new-api.freecodecamp.dev/
