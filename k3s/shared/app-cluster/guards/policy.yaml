@@ -52,7 +52,7 @@ spec:
             'image': ['socrates'],
             'item': ['socrates'],
             'env': [
-              'DEBUG_SOCRATES', 'ENABLE_EXTENDED_HEALTH', 'GLOBAL_LIMIT', 'GROQ_BACKOFF_BASE_MS',
+              'DEBUG_SOCRATES', 'GLOBAL_LIMIT', 'GROQ_BACKOFF_BASE_MS',
               'GROQ_EMPTY_RESPONSE_RETRIES', 'GROQ_MAX_RETRIES', 'GROQ_MAX_TOKENS', 'GROQ_MAX_TOKENS_RETRY',
               'GROQ_MODEL', 'GROQ_MODEL_CSS', 'GROQ_MODEL_HTML', 'GROQ_MODEL_JAVASCRIPT', 'GROQ_MODEL_PYTHON',
               'GROQ_TIMEOUT_MS', 'LOG_LEVEL', 'MODEL_CB_COOLDOWN_MS', 'MODEL_CB_FAILURES', 'NODE_ENV',
