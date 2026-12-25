@@ -226,3 +226,20 @@ tests:
     asserts:
       - notExists:
           path: spec.template.spec.containers[0].envFrom
+  - it: starts new pods when restartedAt changes
+    template: deployment.yaml
+    values:
+      - ../examples/api.yaml
+    set:
+      restartedAt: "2027-01-04T10:00:00Z"
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["freecodecamp.org/restarted-at"]
+          value: "2027-01-04T10:00:00Z"
+  - it: keeps the pods of a release that sets no restartedAt
+    template: deployment.yaml
+    values:
+      - ../examples/api.yaml
+    asserts:
+      - notExists:
+          path: spec.template.metadata.annotations

@@ -104,6 +104,9 @@ Pause an app before you change it by hand. While it is paused, a commit in `rele
 
 Flux puts back a change to a Deployment only if the app file has `driftDetection.mode: enabled`.
 
+> [!CAUTION]
+> Do not run `flux reconcile helmrelease` while an app deploys. Flux then stops the deploy, puts the old version back, and does not try again until the app file changes.
+
 ## Add an app
 
 All three clusters share the files in `k3s/shared/app-cluster`. A change there reaches `tst`, `stg` and `prd` at the merge. Use one word in small letters as the name of the app.
@@ -116,7 +119,7 @@ All three clusters share the files in `k3s/shared/app-cluster`. A change there r
 
 A new setting name or a new image name of an app needs the same pull request to `policy.yaml`, before the commit in `releases`.
 
-An app file must set `namespace: apps`, `chartRef` to the OCIRepository `app`, and `serviceAccountName: install`. The name of the release is the name of the app, or that name, a hyphen and more, such as `news-english`.
+An app file must set `namespace: apps`, `chartRef` to the OCIRepository `app`, and `serviceAccountName: install`. The name of the release is the name of the app, or that name, a hyphen and more, such as `news-eng`.
 
 ## Limits of the guard
 

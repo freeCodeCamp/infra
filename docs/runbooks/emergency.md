@@ -6,7 +6,7 @@ Use this when one app on an app cluster fails for users, and a commit in `freeCo
 
 The commands use the cluster `prd` and the app `api` as the example. For another cluster, change each `prd` to `stg` or `tst`. For another app, change each `api`.
 
-For News, the Kustomization is `news`. The HelmRelease and the Deployment have the name of one language, such as `news-english`.
+For News, the Kustomization is `news`. The HelmRelease and the Deployment have the name of one language, such as `news-eng`.
 
 If more than one app fails, or a server fails, the cause is the cluster. The limited login does not reach that. Use the admin file `k3s/prd-apps-vultr/.kubeconfig.yaml`.
 

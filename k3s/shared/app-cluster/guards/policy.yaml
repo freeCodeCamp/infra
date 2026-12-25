@@ -119,11 +119,16 @@ spec:
     - message: values has a key that is not allowed
       expression: >-
         variables.values.all(key, key in ['autoscaling', 'env', 'image', 'imagePullSecrets', 'nodePort', 'port',
-        'probes', 'redis', 'replicas', 'resources', 'runAsUser', 'secretItem', 'stop', 'writableDirs'])
+        'probes', 'redis', 'replicas', 'resources', 'restartedAt', 'runAsUser', 'secretItem', 'stop', 'writableDirs'])
     - message: values.port, nodePort, replicas and runAsUser must be whole numbers
       expression: >-
         ['nodePort', 'port', 'replicas', 'runAsUser'].all(key,
         !(key in variables.values) || type(variables.values[key]) == int)
+    - message: values.restartedAt must be a UTC time
+      expression: >-
+        !has(variables.values.restartedAt)
+        || (type(variables.values.restartedAt) == string
+        && variables.values.restartedAt.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'))
     - message: values.image has a key that is not allowed
       expression: variables.image.all(key, key in ['digest', 'repository'])
     - message: values.image.repository must be registry.digitalocean.com/<name>/${registry_folder}/<app>
