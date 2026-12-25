@@ -99,7 +99,10 @@ If the app file has `autoscaling.enabled: true`, the cluster sets the number of 
 > [!CAUTION]
 > Do not start the HelmRelease first. It still holds the bad version, and Flux can put that version back.
 
-1. Commit the same change in `releases`: the good image, or the new number of copies. Say in the commit what you did by hand, and why.
+1. Make the same change in `releases` with the [`app` workflow](https://github.com/freeCodeCamp/releases/actions/workflows/app.yml): run `rollback`, or `scale` with the new number of copies.
+   - After a rollback, open the app file in `releases`. If the digest is not the one of the image from part 4, edit the file on `main` by hand.
+   - Do not wait for the run to end. It can wait 30 minutes for Flux, so do the next steps at once.
+   - If GitHub Actions is down, edit the file on `main` by hand.
 2. Start the Kustomization.
 
    ```bash
