@@ -117,5 +117,5 @@ Redis counts requests for the rate limit. It holds nothing else. Each `soc` serv
 - **The real limit is 3 times the setting.** Each server counts alone. `PER_USER_LIMIT=10` permits about 30 requests each minute for one user, and `GLOBAL_LIMIT=1000` permits about 3000. Check the settings when you add or remove a server.
 - **When Redis stops, there is no limit.** Socrates permits each request and logs `rate limiter error, allowing request through (fail-open)`. The cost at Groq has no limit until Redis is back. Limit the traffic at Cloudflare.
 - **When Redis stops, Socrates cannot start.** A task that runs continues. A task that restarts fails again and again. Do not deploy or restart Socrates until `svc-redis` runs.
-- **The health check does not show it.** `/health` shows `ok` without Redis. Look for `redis reconnecting` in the logs.
+- **Docker's health check does not show it.** `/health` shows `ok` without Redis. `/health/ready` answers `503` when Redis does not answer in 1 second. It reports only the task that answers the request. Also look for `redis reconnecting` in the logs.
 - **A counter can reset early.** Redis removes old counters when it uses 200 MB.
