@@ -107,7 +107,7 @@ services:
 
   svc-watchdog-swarm:
     <<: *logging-config
-    image: docker:29.10.1
+    image: docker:29.10.2
     entrypoint: ["/scripts/watchdog-swarm.sh"]
     secrets:
       - source: chat_webhook
