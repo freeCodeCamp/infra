@@ -1,5 +1,5 @@
 name: Setup Ansible
-description: Install uv, the locked Ansible environment in ansible/.venv and the Galaxy requirements (3 tries). Let a host pattern that matches no hosts warn, not fail, because a staging tier can be empty. Write ~/.ssh/id_for_ansible.pem when a key is given.
+description: Install uv, the locked Ansible environment in ansible/.venv and the collections of requirements.yml from GitHub (3 tries). Let a host pattern that matches no hosts warn, not fail, because a staging tier can be empty. Write ~/.ssh/id_for_ansible.pem when a key is given.
 
 inputs:
   ssh-private-key:
@@ -15,7 +15,7 @@ runs:
       with:
         enable-cache: false
 
-    - name: Install Ansible and the Galaxy requirements
+    - name: Install Ansible and its collections
       shell: bash
       working-directory: ansible
       run: |
